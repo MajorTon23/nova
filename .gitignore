@@ -53,3 +53,9 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+decrypted_*/
+*.tgz
+fw-workspace/
+/NOVA12.BIN
+/NOVA13.BIN
+*.elf

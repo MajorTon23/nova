@@ -1,0 +1,25 @@
+/* sim_stubs.c -- HOST/PC-SIMULATOR ONLY (built with -DCUBE_HOST). Not part of any camera build.
+ *
+ * The PC simulator compiles only NOVA's UI/render/colour subset and stands in for the camera side.
+ * The Elaina base references a few camera/hardware functions that the simulator does not compile
+ * (they are defined under #ifndef CUBE_HOST or in files the sim omits). These benign stubs let the
+ * harness link on x86. No camera behaviour is affected: none of this is in the ARM build.
+ */
+typedef unsigned int u32;
+
+/* --- camera/hardware functions referenced by the compiled UI subset --- */
+int  c24_fix_extra(void)        { return 0; }
+int  cn_bits_blob(const void *p){ (void)p; return 0; }   /* weak in src; host no-op */
+u32  g9cs_file_crc(int slot)    { (void)slot; return 0; }
+int  g9cs_payload_crc(int w, u32 *crc) { (void)w; if (crc) *crc = 0; return 0; }
+int  g9cs_restore(int slot, int w)     { (void)slot; (void)w; return 0; }
+int  g9g_hook_cfg(u32 flags)    { (void)flags; return 0; }
+int  livend_busy(void)          { return 0; }
+void nova_card_events(void)     { }
+int  nova_fs_ok(void)           { return 1; }             /* pretend the card FS is ready */
+void og_disp_height_tramp(void) { }
+void lens_tramp(void)           { }   /* Snap Focus lens-hook trampoline (asm on camera) */
+int  p_file_write_all(const char *path, const void *src, u32 len) { (void)path; (void)src; (void)len; return 0; }
+
+/* --- data symbol updated by the NOVA task on the camera --- */
+volatile u32 nova_rtc_ymd = 20261227u;
