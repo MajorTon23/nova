@@ -8,7 +8,10 @@
 #include "i18n.h"
 #define N(a) (int)(sizeof(a) / sizeof(a[0]))
 #ifndef NOVA_VERSION
-#define NOVA_VERSION "slim 1"
+#define NOVA_VERSION "1.0.0-cn.20261221"
+#endif
+#ifndef NOVA_BUILD
+#define NOVA_BUILD "majorton23.3"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(const item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
@@ -437,8 +440,10 @@ static const item it_tools[] = {
 static const char *inf_shots(const item *it) { (void)it; static char b[16]; fmt_int(b, (int)p_peek32(0x41e04)); return b; }
 static const char *inf_fw(const item *it) { (void)it; return "1.2 + loader v6"; }
 static const char *inf_ver(const item *it) { (void)it; return NOVA_VERSION; }
+static const char *inf_build(const item *it) { (void)it; return NOVA_BUILD; }
 static const item it_about[] = {
  {"NOVA", IT_INFO, 0, IC_AUTO_AWESOME, 0, 0,0, 0,0,0,0, 0, 0, "Runs from the SD card, in RAM only. Battery out = gone.", inf_ver},
+ {"Build", IT_INFO, 0, IC_INFO, 0, 0,0, 0,0,0,0, 0, 0, 0, inf_build},
  {"Firmware", IT_INFO, 0, IC_MEMORY, 0, 0,0, 0,0,0,0, 0, 0, 0, inf_fw},
  {"Shutter count", IT_INFO, 0, IC_PHOTO_CAMERA, 0, 0,0, 0,0,0,0, 0, 0, "Releases counted by the camera since it was made", inf_shots},
 };
