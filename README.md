@@ -337,4 +337,20 @@ listed below keep their own licences.
   Fujifilm, CineStill or other trademark owners.
 - Details: [developer/DEVELOPERS.md#12-licences-of-bundled-data](developer/DEVELOPERS.md#12-licences-of-bundled-data).
 
+### This fork (majorton23)
+
+This is a personal, unofficial fork of NOVA for the Lumix GX85. It is not affiliated with or endorsed by Panasonic or
+the original author.
+
+- **Original project**: [NOVA](https://github.com/frxncyyy/nova) by frxncyyy and contributors, licensed under
+  [MIT + Commons Clause](LICENSE). This fork keeps the same licence.
+- **Built on**: the [Elaina0510 fork](https://github.com/Elaina0510/nova), branch `ui-fav-recent-perf`, commit `380543f`.
+- **Work included so far**:
+  - **Elaina0510** and **Justyou-offical**: the fork above, up to `380543f`.
+  - **zsavajji**: bug fixes from frxncyyy/nova PRs #44 to #49, included in the base by `380543f`.
+  - **YukinoWD**: address extraction fix from frxncyyy/nova PR #33, included in the base by `380543f`; the idea of
+    restoring the photo grain at start-up, from nova-WD 1.0.5.
+  - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
+    `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`.
+
 <p align="center"><sub>NOVA is an unofficial community project. Not affiliated with Panasonic. No warranty.</sub></p>
