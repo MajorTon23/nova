@@ -1,0 +1,12 @@
+# tools/organize_luts.py: first letter(s) of the file name = folder. Edit freely.
+# A folder is a category of the Live LUT list: up to 8 characters, A-Z 0-9 _ (the camera lists only short names).
+# The longest matching prefix wins. Files that match nothing stay where they are, in "On the card".
+F = FILMCOR
+M = FILMPB
+X = FUJI
+L = LEICA
+U = LEICALUX
+J = JAPCOR
+N = JAPPB
+P = FOTOCOR
+Q = FOTOPB
