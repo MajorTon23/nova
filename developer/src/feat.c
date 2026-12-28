@@ -74,7 +74,8 @@ static void user_looks_scan(void)
         path[7] = (char)('0' + i / 10); path[8] = (char)('0' + i % 10);
         if (p_file_read(path, b, 64) != 64 || b[0] != 'G' || b[1] != 'X' || b[2] != 'L' || b[3] != '1') continue;
         look *L = &user_looks[n_user_looks]; char *nm = user_names[n_user_looks];
-        for (int k = 0; k < 16; k++) nm[k] = (char)b[4 + k]; nm[16] = 0; if (!nm[0]) { nm[0] = 'L'; nm[1] = 'o'; nm[2] = 'o'; nm[3] = 'k'; nm[4] = 0; }
+        for (int k = 0; k < 16; k++) nm[k] = b[4 + k] && b[4 + k] < 32 ? '?' : (char)b[4 + k]; nm[16] = 0;   /* a line break would end up in the settings file */
+        if (!nm[0]) { nm[0] = 'L'; nm[1] = 'o'; nm[2] = 'o'; nm[3] = 'k'; nm[4] = 0; }
         L->name = nm; L->desc = "Look file from the card"; for (int k = 0; k < 42; k++) L->rec[k] = b[20 + k];
         L->has_fam = 0; L->family_src = -1; L->group = 255; L->mono = 0; user_sat[n_user_looks] = (short)(b[62] | b[63] << 8); n_user_looks++;
     }
@@ -145,6 +146,7 @@ static void fam_mixer(u32 base, void *ctx)
         } }
 }
 static int grain_apply(void); static int film_load(int lk, int var);
+const char feat_film_missing[] = "Film LUT not found: NOVALUTS.BIN on the card is older";
 static int recipe_skip_grain, recipe_apply_failed;       /* recipes.inc: a preview leaves the stills grain alone; a table or hook was refused */
 void feat_apply_look(void)
 {
@@ -180,7 +182,7 @@ void feat_apply_look(void)
     feat_apply_engine();
     if (!recipe_skip_grain) grain_apply();
     pstyle_refresh();                                                    /* the firmware recomputes the style at the next live frame */
-    set_status(film_missing ? "Film LUT not found: copy the build-2 NOVALUTS.BIN to the card" : vb ? "V-Log L base for the Live LUT" : look_on ? "Film loaded" : (tone_active() ? "Tone tuner applied" : "Camera style restored"));
+    set_status(film_missing ? feat_film_missing : vb ? "V-Log L base for the Live LUT" : look_on ? "Film loaded" : (tone_active() ? "Tone tuner applied" : "Camera style restored"));
 }
 /* ---------- stills grain (firmware's Rough-Monochrome grain stage, grain.c / map/grain-stage.md) ----------
  * Effective level: the Grain setting (Film default / Off / Low / Standard / High); "Film default" = the loaded film's
@@ -684,10 +686,21 @@ int n_luts; char lut_name[MAXLUT][20]; unsigned char lut_group[MAXLUT];
 static u8 lut_tab[2187] FAR; static int lut_loaded = -1;            /* FAR: outside NOVA's image (plat.h) */
 /* ---- favourites: one bit per film look (1..look_count) + a small list of LUT names, kept in NOVA.CFG ---- */
 #define FILM_FAV_BYTES 32
+/* Look saved by name, films without a table refused: ported from seiry/nova-zh-cn@cb1736b (Seiry Yu), adapted.
+ * Film numbers in the settings file (look=, recent=, favfilm=) never move: 1..97 the films of NOVA 1.0.0-cn.20261221,
+ * 98..109 the look files of the card, 110.. films added after that. Older builds read their own numbers unchanged. */
+#define OLD_LOOKS 97
+static int look_to_file(int lk) { return lk <= OLD_LOOKS ? lk : lk > n_looks ? lk - n_looks + OLD_LOOKS : lk + MAX_USER_LOOKS; }
+static int look_from_file(int no)                                        /* 0 = not here (any more) */
+{
+    if (no <= 0) return 0;
+    int lk = no <= OLD_LOOKS ? no : no <= OLD_LOOKS + MAX_USER_LOOKS ? n_looks + no - OLD_LOOKS : no - MAX_USER_LOOKS;
+    return (no > OLD_LOOKS + MAX_USER_LOOKS ? lk <= n_looks : lk <= look_count()) ? lk : 0;
+}
 static unsigned char film_fav[FILM_FAV_BYTES], film_fav0;
 static char lut_fav[MAX_LUT_FAV][20]; static int n_lut_fav;
-int fav_film(int idx) { if (idx == 0) return film_fav0; if (idx < 1 || idx > FILM_FAV_BYTES * 8) return 0; return (film_fav[(idx - 1) >> 3] >> ((idx - 1) & 7)) & 1; }
-void fav_film_toggle(int idx) { if (idx == 0) { film_fav0 ^= 1; return; } if (idx < 1 || idx > FILM_FAV_BYTES * 8) return; film_fav[(idx - 1) >> 3] ^= (unsigned char)(1 << ((idx - 1) & 7)); }
+int fav_film(int idx) { if (idx == 0) return film_fav0; idx = look_to_file(idx); if (idx < 1 || idx > FILM_FAV_BYTES * 8) return 0; return (film_fav[(idx - 1) >> 3] >> ((idx - 1) & 7)) & 1; }
+void fav_film_toggle(int idx) { if (idx == 0) { film_fav0 ^= 1; return; } idx = look_to_file(idx); if (idx < 1 || idx > FILM_FAV_BYTES * 8) return; film_fav[(idx - 1) >> 3] ^= (unsigned char)(1 << ((idx - 1) & 7)); }
 static int lut_same(const char *a, const char *b) { for (int i = 0; i < 19; i++) { if (a[i] != b[i]) return 0; if (!a[i]) return 1; } return 1; }
 int fav_lut(int lutidx) { if (lutidx < 0 || lutidx >= n_luts) return 0; for (int i = 0; i < n_lut_fav; i++) if (lut_same(lut_fav[i], lut_name[lutidx])) return 1; return 0; }
 void fav_lut_toggle(int lutidx) { if (lutidx < 0 || lutidx >= n_luts) return;
@@ -875,13 +888,16 @@ int feat_film_lut_index(int lk, int var)              /* pack index of film lk (
     return idx;
 }
 int feat_film_is_lut(int lk) { return lk > 0 && lk <= n_looks && looks[lk - 1].lut >= 0; }
+/* 0 = the pack on the card has no table for this film (an older NOVALUTS.BIN). Without any pack nothing is refused: the
+ * status line says what is missing and the saved film is kept for the next start. */
+int feat_film_available(int lk) { return !feat_film_is_lut(lk) || !n_pack_luts || feat_film_lut_index(lk, 0) >= 0; }
 int feat_film_nvar(int lk) { return lk > 0 && lk <= n_looks ? looks[lk - 1].nvar : 0; }
 const char *feat_film_var_name(int lk, int var) { int i = feat_film_lut_index(lk, var); return i >= 0 ? lut_name[i] : "-"; }
 /* the film's table (variant var) at 100 %: for the detail screen's previews too; 1 = ok */
 int feat_film_table(int lk, int var, u8 *dst) { int i = feat_film_lut_index(lk, var); return i >= 0 && feat_lut_table(i, dst); }
 static int film_load(int lk, int var)
 {
-    int key = lk * 8 + var; if (key == film_key) return film_ok;
+    int key = lk * 8 + var; if (key == film_key && film_ok) return 1;
     film_key = key; film_ok = feat_film_table(lk, var, film_tab); return film_ok;
 }
 static int lutfilm_active(void) { return cfg.look > 0 && cfg.look <= n_looks && looks[cfg.look - 1].lut >= 0 && film_ok && film_key == cfg.look * 8 + cfg.film_var; }
@@ -1372,13 +1388,14 @@ static int cfg_serialize(char *buf)
     int auto_active = (auto_look && cfg.lut == auto_lut);
     int comp_off = (auto_look && !auto_active && cfg.lut == 0);
     if (auto_active) cfg.lut = 0;   /* b28: only omit the companion LUT when it is still the auto-loaded one */
-#define X(n, lo, hi) p = put_kv(p, #n, cfg.n);
+#define X(n, lo, hi) p = put_kv(p, #n, (void *)&cfg.n == (void *)&cfg.look ? look_to_file(cfg.look) : cfg.n);
     CFG_ITEMS(X)
     G9P_CFG_ITEMS(X)   /* G9P */
 #undef X
 #define X(k, var, lo, hi, def) p = put_kv(p, #k, var);
     EXTRA_ITEMS(X)
 #undef X
+    if (cfg.look > 0 && cfg.look <= look_count()) { p = s_cat(p, "lookname="); p = s_cat(p, look_get(cfg.look)->name); *p++ = '\n'; *p = 0; }
     if (cfg.lut > 0 && cfg.lut <= n_luts) { p = s_cat(p, "lutname="); p = s_cat(p, lut_name[cfg.lut - 1]); *p++ = '\n'; *p = 0; }   /* the LUT list depends on the card: found again by name */
     { static const char H[] = "0123456789ABCDEF";                    /* favourites: film bitfield + LUT names, before the (guarded) base lines */
       if (film_fav0) { p = s_cat(p, "favfilm0=1\n"); }
@@ -1386,7 +1403,7 @@ static int cfg_serialize(char *buf)
       if (n_lut_fav > 0 && p < buf + SAV_BODY_MAX - 700) { p = s_cat(p, "favlut=");
           for (int i = 0; i < n_lut_fav && p < buf + SAV_BODY_MAX - 300; i++) { if (i) *p++ = '|'; for (const char *q = lut_fav[i]; *q; q++) *p++ = *q; }
           *p++ = '\n'; *p = 0; } }
-    if (n_rec > 0) { p = s_cat(p, "recent="); for (int i = 0; i < n_rec; i++) { if (i) *p++ = ','; p += fmt_int(p, rec_film[i]); } *p++ = '\n'; *p = 0; }
+    if (n_rec > 0) { p = s_cat(p, "recent="); for (int i = 0; i < n_rec; i++) { if (i) *p++ = ','; p += fmt_int(p, look_to_file(rec_film[i])); } *p++ = '\n'; *p = 0; }
     for (int i = 0; i < n_base && p < buf + SAV_BODY_MAX - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
     if (comp_off) p = put_kv(p, "lutcomp", 0);
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
@@ -1573,9 +1590,18 @@ static int cfg_valid(const char *buf, int n)                            /* v2: h
     return n >= 4 && buf[n - 4] == 'e' && buf[n - 3] == 'n' && buf[n - 2] == 'd' && buf[n - 1] == '\n' && (n == 4 || buf[n - 5] == '\n');
 }
 static int hexv(char c) { if (c >= '0' && c <= '9') return c - '0'; if (c >= 'a' && c <= 'f') return c - 'a' + 10; if (c >= 'A' && c <= 'F') return c - 'A' + 10; return 0; }
+static int same_name(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
+/* the saved film by name: the numbered one when its name agrees, else the only film of that name, else none (never a guess) */
+static int look_by_name(int lk, const char *name)
+{
+    int f = 0, hits = 0;
+    if (!name[0] || (lk > 0 && same_name(look_get(lk)->name, name))) return lk;
+    for (int i = 1; i <= look_count(); i++) if (same_name(look_get(i)->name, name)) { f = i; hits++; }
+    return hits == 1 ? f : 0;
+}
 static void cfg_parse(char *buf)
 {
-    char lutname[24]; lutname[0] = 0;
+    char lutname[24], lookname[32]; lutname[0] = lookname[0] = 0;
     for (char *l = buf; *l;) {
         char *e = l; while (*e && *e != '=' && *e != '\n') e++;
         if (*e == '=' && *l != '#') { int v = 0, neg = 0, digits = 0; char *q = e + 1; if (*q == '-') { neg = 1; q++; } while (*q >= '0' && *q <= '9') { v = v * 10 + (*q++ - '0'); digits++; } if (neg) v = -v;
@@ -1590,19 +1616,21 @@ static void cfg_parse(char *buf)
 #undef X
             if (kl == 7 && keyeq(l, "lutcomp", 7) && !bad && v == 0) boot_comp_off = 1;
             if (kl == 9 && keyeq(l, "open_gate", 9) && !bad && v == 2) { cfg.open_gate = 0; cfg.c24 = 4; }
+            if (keyeq(l, "lookname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < (int)sizeof lookname - 1; r++) lookname[k++] = *r; lookname[k] = 0; }
             if (keyeq(l, "lutname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < 19; r++) lutname[k++] = *r; lutname[k] = 0; }
             if (kl == 8 && keyeq(l, "favfilm0", 8)) { film_fav0 = (unsigned char)(v != 0); }
             if (kl == 7 && keyeq(l, "favfilm", 7)) { for (int i = 0; i < FILM_FAV_BYTES; i++) film_fav[i] = (unsigned char)((hexv(e[1 + i * 2]) << 4) | hexv(e[2 + i * 2])); }
             if (kl == 6 && keyeq(l, "favlut", 6)) { n_lut_fav = 0; const char *r = e + 1;
                 while (*r && *r != '\n' && *r != '\r' && n_lut_fav < MAX_LUT_FAV) { int k = 0; while (*r && *r != '|' && *r != '\n' && *r != '\r' && k < 19) lut_fav[n_lut_fav][k++] = *r++; lut_fav[n_lut_fav][k] = 0; n_lut_fav++; if (*r == '|') r++; } }
             if (kl == 6 && keyeq(l, "recent", 6)) { n_rec = 0; const char *r = e + 1;
-                while (*r && *r != '\n' && *r != '\r' && n_rec < MAX_RECENT) { int v = 0, d = 0; while (*r >= '0' && *r <= '9') { v = v * 10 + (*r++ - '0'); d++; } if (d && v >= 1 && v <= look_count()) rec_film[n_rec++] = v; if (*r == ',') r++; else break; } }
+                while (*r && *r != '\n' && *r != '\r' && n_rec < MAX_RECENT) { int v = 0, d = 0; while (*r >= '0' && *r <= '9') { v = v * 10 + (*r++ - '0'); d++; } if (d && d < 5 && (v = look_from_file(v)) > 0) rec_film[n_rec++] = v; if (*r == ',') r++; else break; } }
             if (kl > 8 && kl < 8 + CUBE_NAME_LEN && l[0] == 'l' && l[1] == 'u' && l[2] == 't' && l[3] == 'b' && l[4] == 'a' && l[5] == 's' && l[6] == 'e' && l[7] == '.') {
                 char nm[CUBE_NAME_LEN]; int k = 0; for (const char *r = l + 8; r < e; r++) nm[k++] = *r; nm[k] = 0; base_store(nm, v); }
         }
         while (*l && *l != '\n') l++; if (*l) l++;
     }
-    if (cfg.look > look_count()) cfg.look = 0;
+    cfg.look = look_by_name(look_from_file(cfg.look), lookname);
+    if (!feat_film_available(cfg.look)) cfg.look = 0;
     if (cfg.open_film == cfg.open_combo + 1) cfg.open_film = 0;          /* a hand-edited file: one key opens one thing, NOVA first */
     if (cfg.open_lut == cfg.open_combo + 1 || cfg.open_lut == cfg.open_film) cfg.open_lut = 0;
     if (cfg.lut > 0 && lutname[0]) {                                     /* same LUT as before, wherever it is in today's list */

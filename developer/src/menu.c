@@ -370,11 +370,13 @@ static void shelf_switch(int dir)
     sh_target = sh_group_at[g] >= 0 && sh_group_at[g] < sh_n ? sh_group_at[g] : at;
     sh_pos.x = sh_target << 16; sh_pos.v = 0; sh_drop.x = Q16(1); sh_drop.v = 0; sh_drop_dir = dir;
 }
-static void load_film(int f, int record)
+static int load_film(int f, int record)          /* 0 = refused: nothing changed */
 {
+    if (!feat_film_available(f)) { menu_toast(feat_film_missing, 3000); return 0; }
     feat_film_loading(); cfg.look = f;
     if (menu_is_open()) feat_look_defer(); else feat_apply_look();   /* b28: never apply from the key handler */
     if (record && f > 0) { feat_recent_add(f); feat_recent_touch(); }   /* Try live passes record = 0: it must not enter the RECENT shelf */
+    return 1;
 }
 /* screen entry; fresh = 1 when pushed (not returning) */
 static void enter(int fresh)
@@ -665,7 +667,8 @@ static void shelf_load(void)
 {
     if (!sh_n) return; int f = sh_list[sh_target];
     if (f == cfg.look && f) { load_film(0, 0); menu_toast("Film unloaded: camera style", 1500); return; }
-    load_film(f, 1); sh_loading = 1; sh_load_t0 = now; sh_pos.x = sh_target << 16; sh_pos.v = 0;
+    if (!load_film(f, 1)) return;
+    sh_loading = 1; sh_load_t0 = now; sh_pos.x = sh_target << 16; sh_pos.v = 0;
 }
 static void shelf_fav_toggle(void)
 {
@@ -709,7 +712,7 @@ static void key_detail(u32 k)
     if (k & (K_RIGHT | K_DIAL)) detail_step(1);
     if (k & (K_UP | K_DOWN)) dt_focus = !dt_focus;
     if (k & K_AFAE) detail_fav_toggle();
-    if (k & K_MENU) { if (dt_focus) push(SC_PAGE, SECT_FINETUNE, 0); else if (dt_film == cfg.look && dt_film) { load_film(0, 0); menu_toast("Film unloaded: camera style", 1500); } else { load_film(dt_film, 1); menu_toast("Loaded", 1200); } }
+    if (k & K_MENU) { if (dt_focus) push(SC_PAGE, SECT_FINETUNE, 0); else if (dt_film == cfg.look && dt_film) { load_film(0, 0); menu_toast("Film unloaded: camera style", 1500); } else if (load_film(dt_film, 1)) menu_toast("Loaded", 1200); }
 }
 /* home (touch pass): the film card (with its Fine-tune button) and a grid of tiles: 3+3+2 for 8 tiles, else 3 across then rows of 2 */
 static void tile_rect(int i, int *x, int *y, int *w, int *h)          /* i: section 1..nsects-1 */
@@ -845,7 +848,7 @@ static void key_peek(u32 k)
         else if (k & (K_LEFT | K_RIGHT | K_DIAL)) recipe_step(k & K_LEFT ? -1 : 1, 0);
         return; }
     if (k & K_MENU) {
-        if (s == SC_SHELF) { peek_active = 0; compact = 0; if (sh_n) { int f = sh_list[sh_target]; load_film(f, 1); menu_toast(f ? film_name(f) : "Camera style", 1200); } return; }
+        if (s == SC_SHELF) { peek_active = 0; compact = 0; if (sh_n) { int f = sh_list[sh_target]; if (load_film(f, 1)) menu_toast(f ? film_name(f) : "Camera style", 1200); } return; }
         if (s == SC_LUT) { peek_active = 0; compact = 0; if (L.n) { if (lr_kind[L.sel] == LR_LUT) lut_set(lr_val[L.sel]); else if (lr_kind[L.sel] == LR_OFF) lut_set(-1); } return; }
         peek_exit(); return;
     }

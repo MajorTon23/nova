@@ -11,7 +11,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.8"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.9"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(const item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
@@ -74,7 +74,7 @@ static item look_items[140 + MAX_USER_LOOKS]; static page look_pages[N_LOOK_GROU
 static item lut_items[MAXLUT + 1]; static page lut_pages[N_LUT_GROUPS]; static item lut_index[N_LUT_GROUPS + 1]; static int n_lut_index;
 static const char *inf_look_on(const item *it) { return cfg.look == it->min ? "Active" : ""; }
 static const char *inf_lut_on(const item *it) { return cfg.lut == it->min ? "Active" : ""; }
-static void pick_look(const item *it) { cfg.look = cfg.look == it->min ? 0 : it->min; feat_apply_look(); menu_toast(cfg.look ? look_get(cfg.look)->name : "Look off", 1200); }
+static void pick_look(const item *it) { if (!feat_film_available(it->min)) { menu_toast(feat_film_missing, 3000); return; } cfg.look = cfg.look == it->min ? 0 : it->min; feat_apply_look(); menu_toast(cfg.look ? look_get(cfg.look)->name : "Look off", 1200); }
 static void pick_lut(const item *it) { feat_lut_select(cfg.lut == it->min ? 0 : it->min); menu_toast(cfg.lut ? lut_name[cfg.lut - 1] : (it->min ? "Could not load LUT" : "LUT off"), 1200); }
 static void look_side(const page *p, int sel, int x, int y, int w, int h) { preview_look = p->items[sel].min; curve_panel(p, sel, x, y, w, h); preview_look = -1; }
 static const char *inf_cur_look(const item *it) { (void)it; return cfg.look ? look_get(cfg.look)->name : "Off"; }
