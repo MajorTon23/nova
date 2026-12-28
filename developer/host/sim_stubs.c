@@ -27,3 +27,4 @@ int  p_file_update(const char *path, const void *rec, u32 rl, u32 off, u32 total
 volatile u32 nova_rtc_ymd = 20261227u;
 #include "../src/g9_rating.h"
 void g9_meta_tick(u32 now, int open, int on, u32 card, int keys) { (void)now; (void)open; (void)on; (void)card; (void)keys; }
+int pb_hq_set(int on) { (void)on; return 0; }

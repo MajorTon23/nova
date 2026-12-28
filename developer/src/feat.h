@@ -75,6 +75,7 @@ void feat_apply_native(void);
 void feat_apply_video(void); void feat_apply_assist(void);
 void feat_apply_engine(void);
 /* build 2 */
+void feat_apply_pb_hq(void); extern int pb_hq;   /* high quality playback (playback.c), firmware v1.3 only */
 extern const char feat_film_missing[]; int feat_film_available(int lk);
 int  feat_film_is_lut(int lk); int feat_film_nvar(int lk); const char *feat_film_var_name(int lk, int var);
 int  feat_film_lut_index(int lk, int var); int feat_film_table(int lk, int var, u8 *dst); int feat_film_curve_y(const u8 *tab, int s, int x14);
