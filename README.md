@@ -190,7 +190,7 @@ The full user guide: **[docs/using-nova.md](docs/using-nova.md)**.
 ## Updating
 
 Download the new release and **drag its files onto the SD card**, replacing the old ones. That's all: your settings
-(`NOVA.CFG`) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
+(`NOVA.SAV`, `NOVA.CFG`) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
 installer again for updates. Details: [docs/using-nova.md#updating](docs/using-nova.md#updating).
 
 ## Download
@@ -349,7 +349,9 @@ the original author.
   - **Elaina0510** and **Justyou-offical**: the fork above, up to `380543f`.
   - **zsavajji**: bug fixes from frxncyyy/nova PRs #44 to #49, included in the base by `380543f`.
   - **YukinoWD**: address extraction fix from frxncyyy/nova PR #33, included in the base by `380543f`; the idea of
-    restoring the photo grain at start-up, from nova-WD 1.0.5.
+    restoring the photo grain at start-up, from nova-WD 1.0.5; from the
+    [nova-WD fork](https://github.com/YukinoWD/nova-addFavorite) (tag `NOVA-WD_V1.0.5`), adapted: settings in `NOVA.SAV`
+    with two checksummed copies `a044392`, and "Open Film with" / "Open LUT with" `7fde076`.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
     `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`.
 
