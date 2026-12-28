@@ -267,6 +267,16 @@ Relato do testador (28/12/2026): ligando só pela chave, a mensagem nem sempre a
 - [ ] Ligue em reprodução e aperte o disparador até a metade em menos de 15 segundos: a mensagem aparece na tela de fotografar.
 - [ ] Interface > "Start-up indicator" em Off: a mensagem não aparece. Volte para "LED + Screen".
 
+### majorton23.22: limpar os ajustes do look
+
+Relato do testador (28/12/2026): depois de receitas aplicadas no .19 e de trocar de filme, sobraram Contrast +10, Strength 70% e Grain Off (valores da R2), sem nenhuma receita para remover. No .21, aplicar e remover a R2 com o Portra 400 devolveu tudo como antes: aprovado na câmera.
+
+- [ ] Fine-tune > "Reset look adjustments" mostra "None" sem ajustes e "Changed" com algum.
+- [ ] Com Strength 70%, Contrast +10, Grain Off, WB warmth +3 e um ajuste no HSL, use a opção: tudo volta ao neutro, e o filme e o LUT continuam.
+- [ ] "Cancel" não muda nada.
+- [ ] Com uma receita em uso, use a opção e depois remova a receita: volta o filme de antes, sem ajustes.
+- [ ] Tire a bateria por 10 segundos e ligue: continua limpo.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
