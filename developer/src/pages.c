@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.16"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.17"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
@@ -421,6 +421,7 @@ static const item it_disp[] = {
 #endif
  {"Accent colour", IT_CHOICE, 0, IC_PALETTE, &cfg.theme, THEMES, N(THEMES), 0,0,0,0, theme_changed, 0, 0, 0},
  {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_combo, COMBO, N(COMBO), 0,0,0,0, open_nova_changed, 0, "A short press keeps its normal camera function", 0},
+ {"LUT previews in the menu", IT_TOGGLE, FL_NEW, IC_LAYERS, &cfg.lut_prep, 0,0, 0,0,0,0, 0, 0, "Rest on a card LUT to read its file and see its colours. Off: previews are read while the menu is closed", 0},
  {"NOVA opens at", IT_CHOICE, 0, IC_HISTORY, &cfg.open_home, OPEN_AT, N(OPEN_AT), 0,0,0,0, 0, 0, "Where you left NOVA, or always the start screen", 0},
  {"Open Film with", IT_CHOICE, 0, IC_CAMERA_ROLL, &cfg.open_film, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to the film shelf. A short press keeps its normal camera function. Each key can open one thing only", 0},
  {"Open LUT with", IT_CHOICE, 0, IC_PALETTE, &cfg.open_lut, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to Live LUT. A short press keeps its normal camera function. Each key can open one thing only", 0},

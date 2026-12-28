@@ -75,11 +75,7 @@ static int parse_num(const char **pp, int q, int *ok)
 }
 
 /* ---------------- node geometry ---------------- */
-typedef struct {
-    int n;                                         /* LUT_3D_SIZE */
-    int dmin[3], dmax[3];                          /* domain, Q16 */
-    u32 den[3];                                    /* 255*(dmax-dmin) in Q16 */
-} geo;
+typedef cube_geo geo;
 
 /* rgb (Q16 8-bit units, unclipped) of output node i, as ycc_to_rgb() */
 volatile int cube_rd_err, cube_rd_size, cube_rd_pos, cube_rd_err2;   /* b25: diagnostics (USB): first raw fs_read error, file size, position, error after the retry */
@@ -136,23 +132,34 @@ static void node_eval(const geo *g, int i, const i16 *lo, const i16 *hi, int cli
 
 /* ---------------- streaming parser ---------------- */
 int (*cube_poll)(void);
-int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len, char *title)
+int cube_begin(cube_job *j, const char *path, u8 *table, int clip, void *work, u32 work_len, char *title)
 {
-    g_lift = (clip & CUBE_VLOG_LIFT) != 0; clip &= 1;
-    u8 *w = (u8 *)work; char *line = (char *)w; u8 *chunk = w + LINE_MAX; u8 *b0 = chunk + CHUNK;
-    i16 *planes = (i16 *)(void *)(b0 + 732);       /* 256+2048+732 = 3036, 4-aligned */
-    geo g; int ll = 0, rc = CUBE_OK, ri = 0, gi = 0, bi = 0, started = 0, ok;
-    u32 count = 0, total = 0, plane_vals = 0;
+    p_memset(j, 0, sizeof *j); j->path = path; j->table = table; j->clip = clip; j->work = (u8 *)work; j->work_len = work_len; j->title = title;
     if (title) title[0] = 0;
     if (work_len < CUBE_WORK_NEED(2)) return CUBE_E_WORK;
-    g.n = 0; for (int c = 0; c < 3; c++) { g.dmin[c] = 0; g.dmax[c] = 1 << 16; }
+    for (int c = 0; c < 3; c++) { j->g.dmin[c] = 0; j->g.dmax[c] = 1 << 16; }
     if (p_fopen(path)) return CUBE_E_OPEN;
     /* b25: on the camera every .cube failed with CUBE_E_READ (-2): the firmware's fs_read returns an ERROR (0x8000xxxx)
      * for a read that runs past the end of the file instead of a short count (the parser read 2 KiB chunks until a
      * short read). Now the size is taken first (fs_seek to the end) and never more than the remaining bytes are asked
      * for; with an unknown size, an error after data counts as the end. cube_rd_err = last raw fs_read error. */
-    int fsz = p_fsize(); u32 pos = 0; cube_rd_err = 0; cube_rd_size = fsz;
-    for (int eof = 0; !eof && rc == CUBE_OK; ) {
+    j->fsz = p_fsize(); cube_rd_err = 0; cube_rd_size = j->fsz; j->open = 1;
+    return CUBE_OK;
+}
+int cube_step(cube_job *j, u32 ms)
+{
+    g_lift = (j->clip & CUBE_VLOG_LIFT) != 0; int clip = j->clip & 1, rc = CUBE_OK, eof = 0, ok, ll = j->ll, ri = j->ri, gi = j->gi, bi = j->bi, started = j->started, fsz = j->fsz;
+    const char *path = j->path; u8 *w = j->work, *table = j->table; char *line = (char *)w, *title = j->title; u8 *chunk = w + LINE_MAX; u8 *b0 = chunk + CHUNK;
+    i16 *planes = (i16 *)(void *)(b0 + 732);       /* 256+2048+732 = 3036, 4-aligned */
+    u32 pos = j->pos, count = j->count, total = j->total, plane_vals = j->plane_vals, work_len = j->work_len, t0 = ms ? p_ticks() : 0;
+#define g (j->g)
+    if (!j->open && (p_fopen(path) || p_fseek(pos))) { p_fclose(); return CUBE_E_OPEN; }     /* one file can be open at a time: others used it since the last step */
+    j->open = 1;
+    while (!eof && rc == CUBE_OK) {
+        if (ms && pos != j->pos && p_ticks() - t0 >= ms) {               /* time is up: goes on here at the next step */
+            p_fclose(); j->open = 0; j->ll = ll; j->ri = ri; j->gi = gi; j->bi = bi; j->started = started; j->pos = pos; j->count = count; j->total = total; j->plane_vals = plane_vals;
+            return CUBE_MORE;
+        }
         u32 want = CHUNK; if (fsz >= 0) { u32 left = (u32)fsz - pos; if (pos >= (u32)fsz) left = 0; if (want > left) want = left; }
         if (cube_poll && cube_poll()) { rc = CUBE_E_ABORT; break; }
         int got = want ? p_fread(chunk, want) : 0;
@@ -216,9 +223,14 @@ int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len
             }
         }
     }
-    p_fclose();
+    p_fclose(); j->open = 0;
     if (rc == CUBE_OK && (!started || count != total)) rc = started ? CUBE_E_COUNT : CUBE_E_NOSIZE;
     return rc;
+#undef g
+}
+int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len, char *title)
+{
+    cube_job j; int rc = cube_begin(&j, path, table, clip, work, work_len, title); return rc ? rc : cube_step(&j, 0);
 }
 
 /* ---------------- directory listing (fs-directory.md §2) ---------------- */

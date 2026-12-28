@@ -596,7 +596,7 @@ static void nova_bringup(int first)
     q_head = q_tail = 0; S.open = 0; S.heartbeat = 0; menu_close();
     nova_block_flip = 0; inject_mask = 0; wait_release = 0; hold_scans = 0; hold_key = 0; replay_scans = 0; combo_fired = 0;   /* nothing stale after a warm restart */
     hud_suspend(0); hud_recheck(); disp_reset();                        /* night 4: a warm restart never leaves the screen frozen */
-    if (!first) { extern void can_lease_forget(void); lease_forget(); can_lease_forget(); }
+    if (!first) { extern void can_lease_forget(void), feat_lut_prepare_forget(void); lease_forget(); can_lease_forget(); feat_lut_prepare_forget(); }
     if (key_hook_site_ok()) S.hook_ok = (u32)install_key_hook();        /* original bytes checked (also after a warm restart) */
     else if (!first && (p_peek16(KEY_SITE) & 0xf800) == 0xf000) S.hook_ok = 1;   /* our own bl survived a warm restart */
     boot_progress(2);
@@ -684,7 +684,7 @@ static void nova_task(u32 exinf)
             int ho = s9_native_active();
             disp_release(ho ? DISP_REL_HANDOVER : DISP_REL_CLOSE, app);
             if (!ho && disp_owned()) p_ui_call(FW_REDRAW | 1, 0, 0, 0, 0);   /* the firmware repaints its whole screen: its next present is complete */
-            ovl_menu(0); can_lease(0); hash_valid = 0; diag(EV_CLEARED, ho);
+            ovl_menu(0); can_lease(0); { extern void feat_lut_prepare_end(void); feat_lut_prepare_end(); } hash_valid = 0; diag(EV_CLEARED, ho);
         }
         disp_poll(now);
         if (menu_is_open()) {

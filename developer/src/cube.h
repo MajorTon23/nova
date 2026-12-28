@@ -46,6 +46,15 @@ enum {                                          /* cube_convert / cube_scan retu
  * Returns CUBE_OK or a CUBE_E_* code; `table` is only valid on CUBE_OK. */
 int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len, char *title);
 
+/* The same in steps, for the open menu: cube_begin (CUBE_OK or an error), then cube_step until it stops returning CUBE_MORE.
+ * A step runs for about `ms` milliseconds (0 = to the end) and leaves no file open. path, table, work and title must stay
+ * in place until the last step. */
+#define CUBE_MORE 1
+typedef struct { int n, dmin[3], dmax[3]; u32 den[3]; } cube_geo;   /* LUT_3D_SIZE; domain, Q16; 255*(dmax-dmin) in Q16 */
+typedef struct { const char *path; u8 *table, *work; char *title; u32 work_len, pos, count, total, plane_vals; int clip, fsz, open, ll, ri, gi, bi, started; cube_geo g; } cube_job;
+int cube_begin(cube_job *j, const char *path, u8 *table, int clip, void *work, u32 work_len, char *title);
+int cube_step(cube_job *j, u32 ms);
+
 /* Asked between two reads of cube_convert (0 = never): non-zero stops the conversion with CUBE_E_ABORT. */
 extern int (*cube_poll)(void);
 

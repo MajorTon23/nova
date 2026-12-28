@@ -110,12 +110,15 @@ static void cc_store(int c, const u8 *tab)        /* a table converted because i
     pk6(cube_cache[s], tab); cc_key[s] = clut[c].key; cc_use[s] = ++cc_clock; cc_dirty = 1;
 }
 static int has_vlog(const char *t);
+static void card_mark(int c, int rc, const char *title)
+{
+    if (rc != CUBE_E_ABORT) clut[c].st = (u8)((rc < 0 ? -rc : 0) | (rc == CUBE_OK ? (has_vlog(title) ? ST_VLOG : 0) : clut[c].st & ST_VLOG));
+}
 static int card_convert(int c, u8 *dst, int lift, u32 tail)   /* tail: bytes at the end of the band buffer that hold dst */
 {
     char path[CUBE_PATH_LEN], title[64]; u32 wl; void *w = p_scratch(&wl); card_path(path, c); title[0] = 0;
     int rc = cube_convert(path, dst, lift ? CUBE_VLOG_LIFT : 0, w, wl - tail, title); title[63] = 0;
-    if (rc != CUBE_E_ABORT) clut[c].st = (u8)((rc < 0 ? -rc : 0) | (rc == CUBE_OK ? (has_vlog(title) ? ST_VLOG : 0) : clut[c].st & ST_VLOG));
-    return rc;
+    card_mark(c, rc, title); return rc;
 }
 static int card_table(int c, u8 *dst)
 {
@@ -144,3 +147,33 @@ static void cube_cache_step(void)                 /* converts at most one file *
     cube_poll = cc_stop; int rc = card_convert(c, tab, 0, 2560u); cube_poll = 0;
     if (rc == CUBE_OK) { pk6(cube_cache[s], tab); cc_key[s] = clut[c].key; cc_use[s] = 0; }
 }
+/* ---- the highlighted LUT, converted while the menu is open ("LUT previews in the menu", off by default): a step of
+ * PREP_MS per menu tick, only while no key is down. Its memory is leased from the camera (p_lease) while the list is shown:
+ * the band buffer belongs to the menu's own drawing. Refused (recording, camera short of memory): the preview waits for the
+ * closed menu, as without this option. */
+#define PREP_MS 25u
+#define PREP_WORK 0x4000u                         /* enough for 33 points a side (16,104 bytes); 65 need CUBE_WORK_SIZE */
+typedef struct { cube_job j; u32 key; char path[CUBE_PATH_LEN], title[64]; u8 tab[2188]; u32 work_len; u32 work[]; } prep_t;
+static prep_t *prep; static u32 prep_no;          /* prep_no: when the memory was refused */
+void feat_lut_prepare_end(void) { if (prep) p_unlease(prep); prep = 0; }
+void feat_lut_prepare_forget(void) { prep = 0; }  /* warm restart: the camera's pools were made again */
+int feat_lut_prepare(int idx)                     /* 0..99 % done, 100 = the table is there, -1 = not now */
+{
+    extern int nova_fs_ok(void); int c = card_at(idx);
+    if (c < 0 || feat_lut_ready(idx)) return 100;
+    if (!cfg.lut_prep || recipe_active || (clut[c].st & ST_ERR) || !nova_fs_ok()) return -1;
+    if (!prep) {
+        if (prep_no && p_ticks() - prep_no < 3000u) return -1;
+        u32 n = CUBE_WORK_SIZE; prep = (prep_t *)p_lease(sizeof *prep + n); if (!prep) { n = PREP_WORK; prep = (prep_t *)p_lease(sizeof *prep + n); }
+        if (!prep) { prep_no = p_ticks(); return -1; }
+        prep_no = 0; prep->key = 0; prep->work_len = n;
+    }
+    int rc = CUBE_MORE;
+    if (prep->key != clut[c].key) { prep->key = clut[c].key; card_path(prep->path, c); rc = cube_begin(&prep->j, prep->path, prep->tab, 0, prep->work, prep->work_len, prep->title); if (!rc) rc = CUBE_MORE; }
+    if (rc == CUBE_MORE && !keys_busy()) rc = cube_step(&prep->j, PREP_MS);
+    if (rc == CUBE_MORE) { u32 z = (u32)(prep->j.fsz > 0 ? prep->j.fsz : 1) / 100u + 1u, p = prep->j.pos / z; if (prep->j.open) { p_fclose(); prep->j.open = 0; } return p > 99 ? 99 : (int)p; }
+    prep->key = 0; if (rc == CUBE_E_WORK && prep->work_len < CUBE_WORK_SIZE) return -1;      /* a big one: closed menu */
+    prep->title[63] = 0; card_mark(c, rc, prep->title); if (rc != CUBE_OK) return -1;
+    cc_store(c, prep->tab); return 100;
+}
+int feat_lut_preparing(void) { return prep && prep->key; }

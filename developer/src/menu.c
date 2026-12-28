@@ -122,7 +122,7 @@ static u32 tap_t; static int tap_x = -1, tap_y;           /* last tap that chang
 static int list_bot(void) { return touch_mode ? LIST_BOT_TOUCH : LIST_BOT_KEYS; }
 static int home_ft;                                  /* home: the key cursor is on the card's Fine-tune button */
 /* LUT preview */
-static int lp_idx = -2, lp_want = -1; static u32 lp_t; static u32 lp_patch[24], lp_orig[24], lp_wedge[11]; static int lp_ok;
+static int lp_idx = -2, lp_want = -1; static u32 lp_t; static u32 lp_patch[24], lp_orig[24], lp_wedge[11]; static int lp_ok, lp_pct = -1, lp_pct_drawn = -1;   /* lp_pct: how far the highlighted LUT is read, -1 = it is not being read */
 static const char *toast_pending;
 /* ---------------------------------------------------------------- helpers */
 static int selectable(const item *it) { return it && it->type != IT_HEADER; }
@@ -929,7 +929,10 @@ static void lut_preview_tick(void)
 {
     int r = stk[sp].scr == SC_LUT && L.n ? L.sel : -1, want = r >= 0 && lr_kind[r] == LR_LUT ? lr_val[r] : cfg.lut - 1;
     if (want != lp_want) { lp_want = want; lp_t = now; }
-    if (want == lp_idx || now - lp_t < 220 || tc.drag || stk[sp].scr != SC_LUT) return;     /* the card is read only on the Live LUT screen */
+    if (stk[sp].scr != SC_LUT) { feat_lut_prepare_end(); lp_pct = -1; return; }              /* the card is read only on the Live LUT screen */
+    if (want != lp_idx || lp_ok || want < 0) lp_pct = -1;
+    else if (now - lp_t >= 400 && !tc.down) { lp_pct = feat_lut_prepare(want); if (lp_pct == 100 && feat_lut_is_card(want)) { lp_idx = -2; lp_pct = -1; } }
+    if (want == lp_idx || now - lp_t < 220 || tc.drag) return;
     lp_idx = want; int vb = want >= 0 ? feat_lut_preview(want, lp_tab) : -1; lp_ok = vb >= 0;   /* the composed table at the current opacity */
     const u8 *pm = vb == 1 ? feat_vlog_preview() : 0;                                            /* V-Log base: the chart goes through the V-Log curve first */
 #define PM(v) (pm ? pm[v] : (v))
@@ -1144,7 +1147,7 @@ int menu_animating(void)
     if (s == SC_HOME || s == SC_PAGE || s == SC_LUT) m |= L.fling != 0;
     m |= sh_fling != 0 || (picker && pick_list && sh_scroll.x != sh_scroll_to << 16);
     m |= sheet.x != ((picker || confirm || adj) ? Q16(1) : 0) || iris_on() || (tr_on && now - tr_t0 < 60) || tc.down || now - help_t0 < 300 || ui_toast_active(now);
-    m |= lp_want != lp_idx;
+    m |= lp_want != lp_idx || lp_pct != lp_pct_drawn;
     return m;
 }
 /* ---------------------------------------------------------------- drawing: shared */
@@ -1451,6 +1454,7 @@ static void preview_lut(void)
     int bot = PV_Y + PV_H - (touch_mode && lut_level == 1 ? 56 : 0);
     int lines = (bot - 40 - (wy + 44)) / 21; if (lines > 0) ui_wrap(&F_SM, h, PV_X + 14, wy + 50, PV_W - 28, 21, C_TEXT2, 1, lines > 5 ? 5 : lines);
     if (lp_want != lp_idx) g_textb_c(&F_XS, cx, bot - 14, "READING THE CARD…", C_TEXT3, 32);
+    else if (lp_pct >= 0 && lp_pct < 100) { char t[8]; b[0] = 0; s_cat(b, "PREPARING… "); fmt_int(t, lp_pct); s_cat(b, t); s_cat(b, "%"); g_textb_c(&F_XS, cx, bot - 14, b, C_ACCENT2, 32); }
     else { b[0] = 0; s_cat(b, tr("OPACITY ")); char t[8]; fmt_int(t, ui_lut_strength); s_cat(b, t); s_cat(b, "%"); g_textb_c(&F_XS, cx, bot - 14, lp_ok ? b : idx >= 0 && idx < n_luts && feat_lut_error(idx) ? "NOT A USABLE .CUBE FILE" : idx >= 0 && !feat_lut_ready(idx) ? "PREVIEW NOT READY YET" : "LUT PREVIEW", C_TEXT3, lp_ok ? 40 : 16); }
 }
 static void draw_lut(void)
@@ -1879,7 +1883,7 @@ static void edge_hint(void)                                   /* the left-edge b
 }
 void menu_draw(void)
 {
-    m_last_sel = L.sel; m_last_sp = sp; m_last_n = nvr; m_last_compact = compact;   /* b31: what the last frame showed, for menu_dirty_top */
+    lp_pct_drawn = lp_pct; m_last_sel = L.sel; m_last_sp = sp; m_last_n = nvr; m_last_compact = compact;   /* b31: what the last frame showed, for menu_dirty_top */
     m_last_picker = picker; m_last_pick_sel = pick_sel; m_last_pick_pend = pick_pend;
     g_noclip();
     int by0, by1; g_rows(&by0, &by1);

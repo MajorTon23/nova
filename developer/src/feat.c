@@ -1341,7 +1341,7 @@ void feat_screenshot(void)
  * Container design: ported from YukinoWD/nova-addFavorite@a044392 (nova-WD 1.0.3), adapted to this base.
  * What is re-applied at start-up: feat_boot_apply() below. */
 #define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,8) X(guide_color,0,4) X(guide_dim,0,5) \
-    X(safe,0,2) X(theme,0,3) X(opacity,60,100) X(open_combo,0,2) X(open_film,0,3) X(open_lut,0,3) X(open_home,0,1) \
+    X(safe,0,2) X(theme,0,3) X(opacity,60,100) X(open_combo,0,2) X(open_film,0,3) X(open_lut,0,3) X(open_home,0,1) X(lut_prep,0,1) \
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) X(hud,0,1) X(splash,0,3) X(rec_frame2,0,1) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
@@ -1744,7 +1744,7 @@ int feat_needs_fast_poll(void)
     extern int snap_busy(void);
     if (led_phase || feat_boot_chip_pending() || look_pending || og_is24() || og_settle_at) return 1;
     if (snap_busy() || livend_busy()) return 1;
-    return cube_cache_pending();
+    return cube_cache_pending() || feat_lut_preparing();
 }
 void feat_tick(u32 now, int open)
 {

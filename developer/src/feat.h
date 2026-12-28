@@ -17,6 +17,7 @@ typedef struct {
     int guides, guide_color, guide_dim, safe;                        /* overlays */
     int theme, opacity, open_combo;                                  /* interface; open_combo: the key held to open NOVA, 0 MENU, 1 DISP., 2 Fn1 */
     int open_film, open_lut;                                         /* the key held to open the film shelf / Live LUT: 0 off, 1 MENU, 2 DISP., 3 Fn1; never a key another of the three has */
+    int lut_prep;                                                    /* 1: the highlighted card LUT is converted while the menu is open */
     int open_home;                                                   /* the NOVA key opens: 0 the screen NOVA was closed on, 1 always Home */
     int film_var, grain, texture, lmonod;                            /* build 2: film variant, stills grain (0 film default, 1 off, 2..4 low..high), video texture, L.Mono D */
     int c24, sscan, sscan_hz, ecm;                                   /* 4K 24p mode, Synchro Scan on + frequency (Hz x 100), EC in M */
@@ -85,7 +86,7 @@ int  feat_grain_level(void); void feat_grain_changed(void); void feat_stillfx_ch
 void feat_apply_sscan(void); void feat_apply_ecm(void); int feat_sscan_text(char *b);
 void feat_webcam_toggle(void); const char *feat_webcam_text(void); int feat_webcam_running(void);                /* Live LUT, instant tone/saturation, WB shift: publishes a new plan for the push hook */
 #define MAXLUT 352          /* lut_name[]: pack 330 + 3 built-in + 16 .GX3; the .cube files of the card come after them (cardlut.inc) */
-const char *lut_nm(int idx); int feat_lut_group(int idx); int feat_lut_over(void); int feat_lut_error(int idx); int feat_lut_ready(int idx);
+const char *lut_nm(int idx); int feat_lut_group(int idx); int feat_lut_over(void); int feat_lut_error(int idx); int feat_lut_ready(int idx); int feat_lut_prepare(int idx); void feat_lut_prepare_end(void); void feat_lut_prepare_forget(void);
 int feat_lut_dirs(void); int feat_lut_dirs_over(void); const char *feat_lut_dir_name(int d); int feat_lut_dir(int idx);   /* folders of a:\\LUTS: 1.., 0 = none */
 extern int n_luts; extern char lut_name[MAXLUT][20]; extern unsigned char lut_group[MAXLUT];
 void feat_ip_edit(u8 *image, u32 type);

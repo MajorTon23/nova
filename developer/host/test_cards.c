@@ -1,6 +1,7 @@
 /* host/test_cards.c -- the .cube files of the card (cardlut.inc) with the real menu, look code and converter, on made-up
  * cards: 0 to 300 files, changed, damaged, hidden and duplicate ones, both forms of the firmware's directory search. */
 #include "../src/feat.c"
+#include "../src/menu.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,7 @@ static char *mk(int seed, int kind, int *len)      /* kind 0 good, 1 too short, 
     else { if (kind == 3) n = sprintf(b, "TITLE \"Film V-Log\"\n"); n += sprintf(b + n, "LUT_3D_SIZE 2\n"); for (int i = 0; i < (kind == 1 ? 5 : 8); i++) n += sprintf(b + n, "%.3f %.3f %.3f\n", (i & 1) * .9, (i >> 1 & 1) * (.4 + seed % 50 * .01), (i >> 2) * .8); }
     *len = n; return b;
 }
+static char *big(int n, int *len) { char *b = malloc((size_t)n * n * n * 24 + 64); int k = sprintf(b, "LUT_3D_SIZE %d\n", n); for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) k += sprintf(b + k, "%.4f %.4f %.4f\n", (double)x / n, (double)y * y / n / n, (double)z / (n + 3)); *len = k; return b; }
 static mf *add(const char *dir, const char *name, int kind) { mf *f = &fs[nfs++]; strcpy(f->dir, dir); strcpy(f->name, name); f->attr = 0x20; f->t = 100; f->d = mk(nfs, kind, &f->len); return f; }
 static void addir(const char *name, int attr) { mf *f = &fs[nfs++]; memset(f, 0, sizeof *f); strcpy(f->name, name); f->attr = attr; }
 static void wipe(void) { for (int i = 0; i < nfs; i++) free(fs[i].d); memset(fs, 0, sizeof fs); nfs = 0; }
@@ -25,9 +27,9 @@ int p_fopen(const char *p) { opens++; cur = 0; pos = 0; if (strncmp(p, "a:\\LUTS
     for (int i = 0; i < nfs; i++) if (fs[i].d && !strcasecmp(fs[i].dir, dir) && !strcmp(fs[i].name, p)) { cur = &fs[i]; return 0; } return -1; }
 int p_fread(void *d, u32 n) { reads++; if (!cur) return -1; int k = cur->len - pos; if (k > (int)n) k = (int)n; if (k <= 0) return -1; memcpy(d, cur->d + pos, (size_t)k); pos += k; return k; }
 void p_fclose(void) { cur = 0; } int p_fseek(u32 o) { pos = (int)o; return 0; } int p_fsize(void) { return cur ? cur->len : -1; } int p_file_read(const char *p, void *d, u32 m) { return -1; }
-int p_recording(void) { return 0; } static u32 tick = 100000, keys; u32 p_ticks(void) { return tick; } u32 nova_raw_keys(void) { return keys; }
+int p_recording(void) { return 0; } static u32 tick = 100000, keys; static int step_ms; u32 p_ticks(void) { return tick += (u32)step_ms; } u32 nova_raw_keys(void) { return keys; }
 static u32 band[138240 / 4]; void *p_scratch(u32 *l) { *l = sizeof band; return band; }
-void *p_lease(u32 n) { return 0; } void p_unlease(void *p) {}
+static u8 *lent; static int refuse, lent_n; void *p_lease(u32 n) { ck(!lent, "one lease"); if (refuse == 1 || (refuse == 2 && n > 0x6000)) return 0; lent_n = (int)n; return lent = memset(malloc(n), 0x5a, n); } void p_unlease(void *p) { ck(p == lent, "the lease goes back"); free(lent); lent = 0; }
 int fs_get_volume(int d, void **v) { *v = fs; return 0; } int fs_find_close(int a, int b) { return 0; }
 int fs_find(void *v, void *sp, int *h, void *arr, int *found, u32 lim, int *h2)
 {
@@ -43,6 +45,7 @@ void pages_init(void); void pages_luts_changed(void);
 static void rescan(void) { luts_rescan_card(); pages_luts_changed(); }
 static int find(const char *n) { return lut_find(0, n); }
 static void idle(int n) { while (n--) { tick += 2000; cube_cache_step(); } }
+static void mrun(int n) { while (n--) { tick += 20; menu_tick(tick); feat_tick(tick, menu_is_open()); } }
 static int sorted(void) { for (int i = 1; i < n_cubes; i++) if (clut[i].dir == clut[i - 1].dir && ci_cmp(clut[i - 1].stem, clut[i].stem) > 0) return 0; return 1; }
 static int cached(const char *n) { int f = find(n), c = card_at(f - 1); return c >= 0 && cc_find(c) >= 0; }
 static int table_ok(int idx) { u8 a[2187], b[2187], w[0xd200]; char p[CUBE_PATH_LEN]; int c = card_at(idx); if (!feat_lut_table(idx, a)) return 0; card_path(p, c); return cube_convert(p, b, 0, w, sizeof w, 0) == 0 && !memcmp(a, b, 2187); }
@@ -91,8 +94,14 @@ int main(void)
     wipe(); for (int i = 0; i < 30; i++) { char b[14]; sprintf(b, "D%02d", 29 - i); addir(b, 0x10); for (int k = 0; k < 10; k++) { char f[14]; sprintf(f, "L%02d%d.CUB", i, k); add(b, f, 0); } } rescan(); ck(n_dirs == 24 && feat_lut_dirs_over() == 6 && n_cubes == 240 && !feat_lut_over(), "30 folders"); only_array = 1; rescan(); ck(n_dirs == 24 && n_cubes == 240, "30 folders, array form"); only_array = 0;
     wipe(); addir("AAAAAAAA", 0x10); add("AAAAAAAA", "BBBBBBBB.CUB", 0); rescan(); feat_lut_select(first_cube + 1); feat_lut_set_base(first_cube, 1); cfg_serialize(sv2); feat_defaults(); n_base = 0; cfg_parse(sv2); ck(cfg.lut == first_cube + 1 && feat_lut_base(first_cube) == 1 && table_ok(first_cube), "longest names");
     wipe(); srand(5); for (int i = 0; i < 300; i++) { char d[14], b[14]; sprintf(d, "G%d", i % 9); sprintf(b, "%c%d.CUB", 'A' + i % 26, i); add(d, b, i % 17 == 3 ? 1 : 0); } for (int i = 0; i < 9; i++) { char d[14]; sprintf(d, "g%d", i); addir(d, 0x10); } rescan(); ck(n_cubes == 255 && feat_lut_over() == 45 && sorted(), "300 files in 9 folders"); idle(60); ck(!cube_cache_pending(), "settles");
-#ifdef TEST_MORE
-#include "test_cards_more.inc"
-#endif
+    /* converted in steps with the menu open: the same table, whatever happens in between */
+    step_ms = 9; put(20); { int l; free(fs[3].d); fs[3].d = big(33, &l); fs[3].len = l; free(fs[4].d); fs[4].d = big(65, &l); fs[4].len = l; }
+    for (refuse = 0; refuse < 4; refuse++) for (int k = 0; k < 6; k++) { feat_defaults(); cfg.lut_prep = 1; prep_no = 0; rescan(); cube_cache_reset(); char nm[14]; strcpy(nm, fs[k].name); *strchr(nm, '.') = 0; int i = find(nm) - 1, p = 0, last = 0, n = 0, more = refuse == 3;
+        if (more) refuse = 0; while ((p = feat_lut_prepare(i)) >= 0 && p < 100 && n++ < 9000) { ck(p >= last && !cur, "goes forward, no file left open"); last = p; memset(band, rand(), sizeof band); p_fopen("a:\\LUTS\\NONE"); if (more && n % 3 == 0) { keys = 1; int r0 = reads; ck(feat_lut_prepare(i) == p && reads == r0, "waits while a key is down"); keys = 0; } }
+        int want = refuse == 1 ? -1 : refuse == 2 && k == 4 ? -1 : 100; if (more) refuse = 3; ck(p == want, "prepared, or refused"); ck(!feat_lut_error(i), "not marked"); if (p == 100) { ck(cc_find(card_at(i)) >= 0 && table_ok(i), "same table as in one go"); if (k == 3) ck(n > 5, "in many steps"); } feat_lut_prepare_end(); ck(!lent, "memory given back"); }
+    refuse = 0; cfg.lut_prep = 0; cube_cache_reset(); reads = 0; ck(feat_lut_prepare(first_cube) == -1 && !reads && !lent, "off: nothing is read"); cfg.lut_prep = 1; add("", "BAD.CUB", 1); rescan(); { int i = find("BAD") - 1, n = 0; while (feat_lut_prepare(i) >= 0 && n++ < 99); ck(feat_lut_error(i) == 6, "damaged file marked"); reads = 0; ck(feat_lut_prepare(i) == -1 && !reads, "once"); }
+    /* the real menu: rest on a row, it gets its preview; leave, the memory goes back */
+    put(97); { int l; free(fs[0].d); fs[0].d = big(33, &l); fs[0].len = l; strcpy(fs[0].name, "A.CUB"); } feat_defaults(); cfg.lut_prep = 1; s9_enabled = 0; rescan(); cube_cache_reset(); menu_open(); menu_key(K_RIGHT, 0); menu_key(K_MENU, 0); mrun(5); menu_key(K_DOWN, 0); mrun(3); menu_key(K_MENU, 0); mrun(10); ck(cc_find(0) < 0, "not at once"); int saw = 0; for (int i = 0; i < 400 && cc_find(0) < 0; i++) { mrun(1); saw |= lent != 0; } ck(cc_find(0) >= 0 && saw, "the row under the cursor is prepared");
+    reads = 0; for (int i = 0; i < 30; i++) { menu_key(K_DOWN, 0); mrun(4); } ck(reads == 0, "nothing is read while scrolling"); menu_key(K_FN2, 0); mrun(20); menu_key(K_FN2, 0); mrun(20); ck(!lent, "left the list: memory back"); menu_close(); step_ms = 0;
     printf("test_cards: %d checks, %d failed\n", checks, fails); return fails != 0;
 }
