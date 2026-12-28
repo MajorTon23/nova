@@ -8,7 +8,28 @@
 
 <h3 align="center">Film looks, Real-Time LUTs and cinema video for the Lumix GX80 / GX85 / GX7 Mark II</h3>
 
+> [!NOTE]
+> **NOVA majorton23** is an unofficial, personal fork of [NOVA](https://github.com/frxncyyy/nova) by frxncyyy,
+> built on the [Elaina0510 fork](https://github.com/Elaina0510/nova) and tested on a Lumix GX85 with firmware 1.3.
+> It is not affiliated with or endorsed by Panasonic, frxncyyy or Elaina0510, and it publishes no builds.
+> For the official project, releases and support, go to [frxncyyy/nova](https://github.com/frxncyyy/nova).
+> What this fork adds, and who it credits: [This fork](#this-fork-majorton23).
+> The rest of this page is the original NOVA README.
+
+### What this fork adds
+
+- Film strength line in the right place, neutral Monochrome looks, photo grain back at start-up. [Details](#this-fork-majorton23)
+- Settings in `NOVA.SAV` with two checked copies, and buttons that open the film or LUT list. [Details](#this-fork-majorton23)
+- Choice of the screen NOVA opens at, and a more reliable start. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- Recipes from the card, and the film name in the JPEG. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- Leica and Fuji PRO Neg. looks, and films saved by name. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- High quality playback and your own shutter sound, both off by default. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- Fixes from a security review of the files NOVA reads from the card. *(camera test pending)* [Report](docs/majorton23/security-review.md)
+- Up to 255 card LUTs, with folders as categories and previews in the menu. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- Autosave retry and the time of the last save. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+
 <p align="center">
+  <a href="https://github.com/frxncyyy/nova"><img alt="Fork of NOVA" src="https://img.shields.io/badge/fork%20of-NOVA-555?style=flat-square"></a>
   <img alt="Cameras: DMC-GX80, GX85, GX7 Mark II" src="https://img.shields.io/badge/cameras-GX80%20%7C%20GX85%20%7C%20GX7%20Mk%20II-FEB518?style=flat-square">
   <img alt="Firmware 1.2 and 1.3" src="https://img.shields.io/badge/firmware-1.2%20%C2%B7%201.3-555?style=flat-square">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-orange?style=flat-square">
@@ -32,7 +53,7 @@ LUTs and video modes. **Take the card out and you have a completely normal camer
 into the camera's own memory.
 
 > [!IMPORTANT]
-> **NOVA is pre-release software.** I have tested the current release (**[v1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)**)
+> *From the original author:* **NOVA is pre-release software.** I have tested the current release (**[v1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)**)
 > in an emulator, in the PC simulator, and fully on my own **Lumix GX80 (region EG)** running firmware **1.2 and 1.3**
 > (including the Windows and Linux installers, Remove NOVA, all camera features, and the 1080p USB webcam). Read
 > [Safety and limitations](#safety-and-limitations) before you use it.
@@ -194,6 +215,8 @@ Download the new release and **drag its files onto the SD card**, replacing the 
 installer again for updates. Details: [docs/using-nova.md#updating](docs/using-nova.md#updating).
 
 ## Download
+
+*This fork publishes no builds. The downloads below are the official NOVA releases by frxncyyy, which do not include this fork's changes.*
 
 Download **[NOVA 1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)** from the
 [Releases page](https://github.com/frxncyyy/nova/releases): `NOVA-1.0.0.zip` (NOVA itself, for updates), the
@@ -374,5 +397,8 @@ the original author.
     `tools/organize_luts.py` `3ed520f`, and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
+
+> Problems with this fork: [open an issue here](https://github.com/MajorTon23/nova/issues). Problems with the original
+> NOVA, or found in an official release: [frxncyyy/nova issues](https://github.com/frxncyyy/nova/issues).
 
 <p align="center"><sub>NOVA is an unofficial community project. Not affiliated with Panasonic. No warranty.</sub></p>
