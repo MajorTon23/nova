@@ -394,7 +394,7 @@ the original author.
     start-up no longer skipped after one short start `9598ca1`,
     security review `5383003`, `1eeeada`, `9d26e0f`, `f92db04` ([report](docs/majorton23/security-review.md)),
     up to 255 card LUTs `0ae7b60`, folders as categories `f1573c0`, card LUT previews `c58431c`,
-    `tools/organize_luts.py` `3ed520f`, taking a recipe off again `8fb1525`, and the adaptations and tests of the items above.
+    `tools/organize_luts.py` `3ed520f`, taking a recipe off again `8fb1525`, "NOVA ready" on every start `7c113d6`, and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
 

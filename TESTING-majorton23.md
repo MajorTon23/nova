@@ -258,6 +258,15 @@ Relato do testador (28/12/2026): uma receita aplicada não tinha como ser retira
 - [ ] Mude um ajuste com a receita em uso: aparece "CHANGED", e AF em qualquer linha a remove.
 - [ ] Unload na Home avisa que o resto da receita continua ligado.
 
+### majorton23.21: "NOVA ready" em toda ligada
+
+Relato do testador (28/12/2026): ligando só pela chave, a mensagem nem sempre aparecia. Ela esperava a câmera redesenhar a tela e desistia em 3 segundos. Teste no computador: `developer/test/ready/run.sh`.
+
+- [ ] Ligue e desligue 10 vezes só pela chave: "NOVA ready" aparece nas 10, por uns 3 segundos.
+- [ ] Tire a bateria por 10 segundos e ligue, 3 vezes: aparece nas 3.
+- [ ] Ligue em reprodução e aperte o disparador até a metade em menos de 15 segundos: a mensagem aparece na tela de fotografar.
+- [ ] Interface > "Start-up indicator" em Off: a mensagem não aparece. Volte para "LED + Screen".
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
