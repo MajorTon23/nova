@@ -303,7 +303,7 @@ static int row_value(const row_t *r, char *b, int n, int *gr, int *ch)
     case RK_NOVA: { const item *it = nv[r->ref]; char t[24]; const char *v = nova_value(it, t); s_cpy(b, v, n);
         *gr = (it->flags & FL_RESEARCH) != 0; if (it->type == IT_SUB && !b[0]) *ch = 1; return b[0] ? 0 : -1; }
     case RK_FILM: { int f = cfg.look; if (f > 0 && f <= look_count()) s_cpy(b, look_get(f)->name, n); else s_cpy(b, "OFF", n); return 0; }
-    case RK_LUT: { if (cfg.lut > 0 && cfg.lut <= n_luts) s_cpy(b, lut_name[cfg.lut - 1], n); else s_cpy(b, "OFF", n); return 0; }
+    case RK_LUT: { if (cfg.lut > 0 && cfg.lut <= n_luts) s_cpy(b, lut_nm(cfg.lut - 1), n); else s_cpy(b, "OFF", n); return 0; }
     case RK_OP: if (r->ref == OP_DISPLAY) { s_cpy(b, my.flags & 1 ? "ON" : "OFF", n); return 0; } return -1;
     }
     return -1;

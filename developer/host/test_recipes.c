@@ -46,7 +46,7 @@ int main(int argc, char **argv)
     pack = argc > 1 ? argv[1] : "out/NOVALUTS.BIN"; card = calloc(16, sizeof *card);
     cube("a:\\LUTS\\WARM.CUB", 1); cube("a:\\LUTS\\BROKEN.CUB", 0);
     feat_init(); pages_init(); s9_enabled = 0;
-    strcpy(cube_names[0], "WARM.CUB"); strcpy(cube_names[1], "BROKEN.CUB"); n_cubes = 2; first_cube = n_luts; n_luts += 2; first_gx3 = first_cube; strcpy(lut_name[first_cube], "WARM"); strcpy(lut_name[first_cube + 1], "BROKEN");
+    strcpy(clut[0].stem, "WARM"); strcpy(clut[1].stem, "BROKEN"); clut[0].key = 11; clut[1].key = 12; n_cubes = 2; first_gx3 = first_cube = n_luts; n_luts += 2;
     ck(n_pack_luts > 300, "film tables found");
     int fl = 0, f2 = 0, fp = 0; for (int i = 1; i <= n_looks; i++) { if (looks[i - 1].lut >= 0) { if (!fl) fl = i; else f2 = i; } else if (!fp && feat_vlog_companion(i) < 0) fp = i; }
     char bi[40]; sprintf(bi, "builtin:%s", lut_name[3]);

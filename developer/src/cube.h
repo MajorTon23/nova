@@ -8,7 +8,7 @@
  *
  * Memory: everything lives in the caller's work buffer (CUBE_WORK_SIZE is enough for every N from 2 to 65);
  * stack use ~320 bytes in cube_convert (clang -fstack-usage: 240 + 44 + 28), 80 bytes + the firmware's ~2.5 KiB
- * inside cube_list.
+ * inside cube_scan.
  * Context: a task that may use the file system (NOVA's own task). Not reentrant (uses p_fopen's single stream).
  */
 #ifndef CUBE_H
@@ -20,9 +20,10 @@
 #define CUBE_WORK_NEED(n) (3036u + 12u * (u32)(n) * (u32)(n))
 #define CUBE_NAME_LEN    13                     /* "NAME.EXT" + NUL (8.3 names: see fs-directory.md §3)         */
 #define CUBE_DIR         "a:\\LUTS\\"
+#define CUBE_PATH_LEN    32                     /* CUBE_DIR + "FOLDER01\\" + "NAME.CUB" + NUL = 30             */
 #define CUBE_VLOG_LIFT   2
 
-enum {                                          /* cube_convert / cube_list return codes (0 = ok)              */
+enum {                                          /* cube_convert / cube_scan return codes (0 = ok)              */
     CUBE_OK = 0,
     CUBE_E_OPEN  = -1,                          /* p_fopen failed                                              */
     CUBE_E_READ  = -2,                          /* p_fread error                                               */
@@ -32,7 +33,8 @@ enum {                                          /* cube_convert / cube_list retu
     CUBE_E_COUNT = -6,                          /* number of data lines != N^3                                 */
     CUBE_E_WORK  = -7,                          /* work buffer too small for this N                            */
     CUBE_E_DOMAIN = -8,                         /* DOMAIN_MAX <= DOMAIN_MIN on some channel                     */
-    CUBE_E_FS    = -9                           /* cube_list: volume not available / firmware error            */
+    CUBE_E_ABORT = -10,                         /* cube_poll asked to stop: try again later                    */
+    CUBE_E_FS    = -9                           /* cube_scan: volume not available / firmware error            */
 };
 
 /* Convert the .cube file at `path` (e.g. "a:\\LUTS\\PORTRA4.CUB") into `table` (CUBE_TABLE_BYTES).
@@ -44,17 +46,19 @@ enum {                                          /* cube_convert / cube_list retu
  * Returns CUBE_OK or a CUBE_E_* code; `table` is only valid on CUBE_OK. */
 int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len, char *title);
 
-/* List a:\LUTS\*.CUB (directories skipped) in directory order. names[i] = file name as stored on the card
- * ("PORTRA4.CUB"; exFAT keeps the original case). Uses max*0x80 bytes of `work` (4-byte aligned); max is reduced
- * to fit work_len and to 0xffff. Returns the number of names (0 = folder missing or empty) or CUBE_E_FS.
- * Only 8.3-shaped names are visible to the firmware API (see fs-directory.md §3): on exFAT "x.cube" is NOT listed. */
-int cube_list(char names[][CUBE_NAME_LEN], int max, void *work, u32 work_len);
+/* Asked between two reads of cube_convert (0 = never): non-zero stops the conversion with CUBE_E_ABORT. */
+extern int (*cube_poll)(void);
 
-/* dst (>= 22 bytes) = CUBE_DIR + name. */
-void cube_path(char *dst, const char *name);
+/* One file (or folder) of a:\LUTS. Names are 8.3: the firmware API does not list longer ones. Hidden entries are skipped
+ * (macOS writes "._NAME.CUB" companions). key: a hash of the size and of the time of the last change. */
+typedef struct { char stem[9]; u8 dir, ext, st; u32 key; } cube_ent;   /* ext: bit i = letter i of "CUB" is lower case; dir, st: the caller's */
+/* List the .CUB files (dirs = 0) or the folders (dirs = 1) of a:\LUTS or of its folder `sub` (0 = LUTS itself), in
+ * directory order, into out[max]. Uses `work` (4-byte aligned, 0x80 bytes per entry) only if the callback form of the
+ * firmware's search gives nothing. Returns the number of entries or CUBE_E_FS. */
+int cube_scan(const char *sub, int dirs, cube_ent *out, int max, void *work, u32 work_len);
 
-/* Display name: name without extension, at most 8 chars + NUL (dst >= 9 bytes). */
-void cube_display_name(char *dst, const char *name);
+/* dst (>= CUBE_PATH_LEN bytes) = full path of the file e in the folder `sub` (0 = LUTS itself). */
+void cube_ent_path(char *dst, const char *sub, const cube_ent *e);
 
 /* Single-pass root directory scan returning bitmasks (bit i = 1..16 for LUTii.GX3, 1..12 for LOOKii.GXL).
  * Returns 0 on success (at least one root entry seen), <0 on fallback (caller probes all slots). */

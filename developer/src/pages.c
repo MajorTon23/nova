@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.14"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.15"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
@@ -77,14 +77,14 @@ static void curve_panel(const page *p, int sel, int x, int y, int w, int h)
 }
 /* ---- browsers: looks and Live LUTs grouped by category; item.min carries the index ---- */
 static item look_items[140 + MAX_USER_LOOKS]; static page look_pages[N_LOOK_GROUPS + 1]; static item look_index[N_LOOK_GROUPS + 2]; static page pg_look_browser;
-static item lut_items[MAXLUT + 1]; static page lut_pages[N_LUT_GROUPS]; static item lut_index[N_LUT_GROUPS + 1]; static int n_lut_index;
+static item lut_index[1];   /* the menus open their own Live LUT screen for this page (title "... library"): no item per LUT, 52 bytes each */
 static const char *inf_look_on(const item *it) { return cfg.look == it->min ? "Active" : ""; }
 static const char *inf_lut_on(const item *it) { return cfg.lut == it->min ? "Active" : ""; }
 static void pick_look(const item *it) { if (!feat_film_available(it->min)) { menu_toast(feat_film_missing, 3000); return; } cfg.look = cfg.look == it->min ? 0 : it->min; feat_apply_look(); menu_toast(cfg.look ? look_get(cfg.look)->name : "Look off", 1200); }
-static void pick_lut(const item *it) { feat_lut_select(cfg.lut == it->min ? 0 : it->min); menu_toast(cfg.lut ? lut_name[cfg.lut - 1] : (it->min ? "Could not load LUT" : "LUT off"), 1200); }
+static void pick_lut(const item *it) { feat_lut_select(cfg.lut == it->min ? 0 : it->min); menu_toast(cfg.lut ? lut_nm(cfg.lut - 1) : (it->min ? "Could not load LUT" : "LUT off"), 1200); }
 static void look_side(const page *p, int sel, int x, int y, int w, int h) { preview_look = p->items[sel].min; curve_panel(p, sel, x, y, w, h); preview_look = -1; }
 static const char *inf_cur_look(const item *it) { (void)it; return cfg.look ? look_get(cfg.look)->name : "Off"; }
-static const char *inf_cur_lut(const item *it) { (void)it; return (cfg.lut > 0 && cfg.lut <= n_luts) ? lut_name[cfg.lut - 1] : (n_luts ? "Off" : "No NOVALUTS.BIN"); }
+static const char *inf_cur_lut(const item *it) { (void)it; return (cfg.lut > 0 && cfg.lut <= n_luts) ? lut_nm(cfg.lut - 1) : (n_luts ? "Off" : "No NOVALUTS.BIN"); }
 static page pg_lut_browser = {"Live LUT library", IC_LAYERS, lut_index, 1, 0};
 static void look_off(const item *it) { (void)it; cfg.look = 0; feat_apply_look(); menu_toast("Look off", 1000); }
 static void lut_off(const item *it) { (void)it; feat_lut_select(0); menu_toast("LUT off", 1000); }
@@ -104,18 +104,7 @@ static void browsers_init(void)
       for (int i = 0; i < n_user_looks; i++) { const look *L = look_get(n_looks + 1 + i); look_items[n++] = (item){L->name, IT_ACTION, 0, IC_STAR, 0,0,0, n_looks + 1 + i,0,0,0, pick_look, 0, L->desc, inf_look_on}; }
       if (n > first) { look_pages[N_LOOK_GROUPS] = (page){"My looks", IC_STAR, look_items + first, n - first, look_side}; look_index[k++] = (item){"My looks", IT_SUB, 0, IC_STAR, 0,0,0, 0, n - first,0,0, 0, &look_pages[N_LOOK_GROUPS], "LOOKnn.GXL files from the card (tools/mklook.py)", inf_count}; }
       pg_look_browser = (page){"Look library", IC_FILTER_VINTAGE, look_index, k, curve_panel}; }
-    n = 0; n_lut_index = 0;
-    lut_index[n_lut_index++] = (item){"No LUT", IT_ACTION, 0, IC_RADIO_BUTTON_UNCHECKED, 0,0,0, 0,0,0,0, lut_off, 0, "Switch the 3D LUT stage off", 0};
-    for (int gi = 0; gi < N_LUT_GROUPS; gi++) {
-        int g = gi == 0 ? LUT_GROUP_CARD : gi <= LUT_GROUP_CARD ? gi - 1 : gi;   /* b21 (D.24): card LUTs first, as "Custom" */
-        int first = n;
-        for (int i = 0; i < n_luts; i++) if (lut_group[i] == g) lut_items[n++] = (item){lut_name[i], IT_ACTION, 0, g == 1 ? IC_GRADIENT : IC_LAYERS, 0,0,0, i + 1,0,0,0, pick_lut, 0, "SET loads it into the camera's 9x9x9 colour table", inf_lut_on};
-        if (n == first) continue;
-        const char *gname = g == LUT_GROUP_CARD ? "Custom" : LUT_GROUP[g];     /* shown only when the card has LUTs (empty groups are skipped) */
-        lut_pages[g] = (page){gname, IC_LAYERS, lut_items + first, n - first, 0};
-        lut_index[n_lut_index++] = (item){gname, IT_SUB, 0, IC_FOLDER, 0,0,0, 0, n - first,0,0, 0, &lut_pages[g], "Applied live to the viewfinder, photos and video", inf_count};
-    }
-    pg_lut_browser.n = n_lut_index;
+    lut_index[0] = (item){"No LUT", IT_ACTION, 0, IC_RADIO_BUTTON_UNCHECKED, 0,0,0, 0,0,0,0, lut_off, 0, "Switch the 3D LUT stage off", 0};
 }
 static const item it_tone[] = {
  {"Contrast", IT_INT, 0, IC_CONTRAST, &cfg.t_contrast, 0,0, -50,50,5,0, look_changed, 0, "S-curve around middle grey", 0},

@@ -36,7 +36,7 @@ u32 p_ticks(void) { return now_ms + 754000; }
 int p_file_read(const char *p, void *d, u32 m) { (void)p; (void)d; (void)m; return -1; }
 static FILE *strm;
 /* $SIMCARD: a folder with NOVAREC/ and other card files */
-int p_fopen(const char *p) { if (getenv("SIMCARD") && p[0] == 'a' && strstr(p, "NOVAREC")) { char b[600]; snprintf(b, sizeof b, "%s%s", getenv("SIMCARD"), p + 2); for (char *q = b; *q; q++) if (*q == '\\') *q = '/'; strm = fopen(b, "rb"); return strm ? 0 : -1; }
+int p_fopen(const char *p) { if (getenv("SIMCARD") && p[0] == 'a' && (strstr(p, "NOVAREC") || strstr(p, "\\LUTS\\"))) { char b[600]; snprintf(b, sizeof b, "%s%s", getenv("SIMCARD"), p + 2); for (char *q = b; *q; q++) if (*q == '\\') *q = '/'; strm = fopen(b, "rb"); return strm ? 0 : -1; }
     if (strstr(p, "NOVALUTS")) { strm = fopen("out/NOVALUTS.BIN", "rb"); return strm ? 0 : -1; } if (strstr(p, "NOVALANG")) { strm = fopen(getenv("NOVALANG") ? getenv("NOVALANG") : "out/NOVALANG.BIN", "rb"); return strm ? 0 : -1; } return -1; }
 int p_fread(void *d, u32 n) { return strm ? (int)fread(d, 1, n, strm) : -1; }
 void p_fclose(void) { if (strm) fclose(strm); strm = 0; }
@@ -65,8 +65,17 @@ int p_ui_call(u32 f, u32 a, u32 b, u32 c, u32 d) { return (int)p_call(f, a, b, c
 int p_cinelike(int on) { return on; }
 int p_touch_enable(int on) { return on; }
 int p_theme(int on) { return on; }
-int fs_get_volume(int d, void **v) { (void)d; (void)v; return -1; }
-int fs_find(void *v, void *s, int *h, void *a, int *f, unsigned l, int *h2) { return -1; }
+/* the firmware's directory search, callback form, on $SIMCARD (0x80-byte entries: name, 0x50 size, 0x58 attributes, 0x5c time) */
+#include <dirent.h>
+#include <sys/stat.h>
+#include <time.h>
+int fs_get_volume(int d, void **v) { (void)d; *v = getenv("SIMCARD"); return *v ? 0 : -1; }
+int fs_find(void *v, void *sp, int *h, void *a, int *f, unsigned l, int *h2) {
+    struct { const char *path; unsigned short flags, max; unsigned zero; int (*cb)(const u8 *, u32 *); u32 user; } *s = sp; char b[600]; struct dirent **e; if (!s->cb) return 0xa508;
+    snprintf(b, sizeof b, "%s%s", (char *)v, s->path); for (char *q = b; *q; q++) if (*q == '\\') *q = '/'; char *pat = strrchr(b, '/'); *pat++ = 0; int cub = strstr(pat, ".CUB") != 0, n = scandir(b, &e, 0, alphasort); if (n < 0) return 0xa508;
+    for (int i = n - 1; i >= 0; i--) { const char *nm = e[i]->d_name; char fp[900]; struct stat st; u8 t[0x80] = {0}; size_t k = strlen(nm); if (nm[0] == '.' || k > 12 || (cub && (k < 4 || strcasecmp(nm + k - 4, ".cub")))) continue;
+        snprintf(fp, sizeof fp, "%s/%s", b, nm); if (stat(fp, &st)) continue; strcpy((char *)t, nm); u32 sz = (u32)st.st_size, ts = (u32)st.st_mtime; memcpy(t + 0x50, &sz, 4); t[0x58] = S_ISDIR(st.st_mode) ? 0x10 : 0x20; memcpy(t + 0x5c, &ts, 4); s->cb(t, 0); }
+    return 0; }
 int fs_find_close(int h, int h2) { return 0; }
 void *p_scratch(u32 *len) { static u32 b[0x10000]; *len = sizeof b; return b; }
 /* pstyle.c contains ARM code: the simulator only needs the calls to exist */

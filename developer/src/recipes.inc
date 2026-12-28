@@ -24,14 +24,14 @@ typedef struct __attribute__((may_alias)) {
     int film_key_save, film_ok_save, lut_loaded_save, lut_loaded_base_save;
     int look_stash_save, stash_on_save, auto_look_save, auto_lut_save, lut_before_save;
     int grain_session_save;
-    int n_base_save; char base_name_save[MAXBASE][CUBE_NAME_LEN]; u8 base_val_save[MAXBASE];
+    int n_base_save; char base_name_save[MAXBASE][CARD_KEY_LEN]; u8 base_val_save[MAXBASE];
     u8 film_tab_save[2187], lut_tab_save[2187];
 } recipe_bak;
 typedef char recipe_bak_fits[(sizeof(recipe_bak) <= sizeof cube_cache) ? 1 : -1];
 
 static recipe_slot recipe_slots[NOVA_RECIPES];
 static u8 recipe_io[513];
-static int recipe_active, recipe_sel, recipe_applied, recipe_preview_state, recipe_preview_slot, recipe_pending_slot, recipe_bypass;
+static int recipe_sel, recipe_applied, recipe_preview_state, recipe_preview_slot, recipe_pending_slot, recipe_bypass;
 static u32 recipe_pending_t, recipe_card_seen;
 static char recipe_msg[80];
 
@@ -194,10 +194,9 @@ static int rcp_parse(const u8 *buf, int n, recipe_slot *r)
             int c = v[5 + i];
             if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) { recipe_err(r, "Bad card LUT stem"); return -1; }
         }
-        char want[CUBE_NAME_LEN]; if (nl >= CUBE_NAME_LEN) { recipe_err(r, "Card LUT name too long"); return -1; }
-        for (int i = 0; i < nl; i++) want[i] = (char)v[5 + i]; want[nl] = 0;
+        char want[CARD_ID_LEN]; for (int i = 0; i < stem; i++) want[i] = (char)v[5 + i]; want[stem] = 0;
         int found = -1, count = 0;
-        for (int c = 0; c < n_cubes; c++) if (rcp_eq_ci(cube_names[c], want)) { found = c; count++; }
+        for (int c = 0; c < n_cubes; c++) if (rcp_eq_ci(clut[c].stem, want)) { found = c; count++; }
         if (count == 0) { recipe_err(r, "Missing LUT asset"); return -1; }
         if (count > 1) { recipe_err(r, "Ambiguous LUT asset"); return -1; }
         int idx = first_cube + found + 1;
@@ -378,7 +377,7 @@ static void recipe_restore_bak(void)
 static int recipe_apply_candidate(const recipe_slot *r)
 {
     if (r->lut_kind == 2) {
-        char nm[CUBE_NAME_LEN]; card_name(r->lut_idx - 1, nm); base_store(nm, r->base_vlog);
+        char nm[CARD_KEY_LEN]; card_name(r->lut_idx - 1, nm); base_store(nm, r->base_vlog);
     }
     cfg.look = r->look; cfg.film_var = (r->look > 0) ? r->variant : 0;
     cfg.look_strength = r->strength;
@@ -600,7 +599,7 @@ const char *feat_recipe_slot_lut(int slot)
     if (slot < 0 || slot >= NOVA_RECIPES || recipe_slots[slot].lut_kind == 0) return "-";
     int i = recipe_slots[slot].lut_idx - 1;
     if (recipe_slots[slot].lut_kind == 1) return i >= 0 && i < n_luts ? lut_name[i] : "-";
-    if (i >= first_cube && i - first_cube < n_cubes) return cube_names[i - first_cube];
+    if (card_at(i) >= 0) { static char nm[CARD_KEY_LEN]; card_name(i, nm); return nm; }
     return "-";
 }
 int feat_recipe_slot_look(int slot) { return slot >= 0 && slot < NOVA_RECIPES ? recipe_slots[slot].look : 0; }
