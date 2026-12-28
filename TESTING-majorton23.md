@@ -45,3 +45,36 @@ Se travar ao ligar: ligue segurando DISP. e volte ao build .2.
 - .2: `P1000520` (Monochrome) e `P1000521` (L.Monochrome) com Cb/Cr exatamente 0 em todos os pixels; `P1000522` (Portra 400) com cor normal.
 - .3: `P1000523` e `P1000524` com grão (ruído 16,6 nos meios-tons), `P1000525` sem grão (0,7). 203 fotos RAW+JPEG no dia, todos os JPEGs decodificam por inteiro.
 - Observação em aberto: na primeira ligada com o .3 a tela apagou e voltou, uma única vez. Causa não determinada. Se repetir, anotar se foi antes ou depois do logo e se a bateria tinha sido retirada.
+
+## Etapa 2
+
+Antes: copie o `NOVA.CFG` atual do cartão para o backup. Ele não é apagado nem alterado, é só garantia.
+
+### majorton23.4: configurações em NOVA.SAV
+
+- [ ] Primeira ligada: a câmera liga normalmente, sem aviso de configuração, e tudo continua como estava (filme, Grain, favoritos, recentes, tecla que abre o NOVA).
+- [ ] Espere 10 segundos na tela de fotografar, desligue e veja o cartão no computador: existe `NOVA.SAV` com 12.288 bytes, e o `NOVA.CFG` continua lá.
+- [ ] Mude o filme e o Grain, feche o menu, espere 10 segundos, desligue, tire a bateria por 10 segundos e ligue. As mudanças foram mantidas.
+- [ ] Repita umas 3 vezes com mudanças diferentes, para usar as duas cópias.
+- [ ] Tools > NOVA settings mostra "Saved" ou "Up to date".
+- [ ] Fotografe umas 10 vezes em RAW+JPEG logo depois de mudar algo. Nada trava.
+
+Avisos possíveis ao ligar: "Settings: backup copy used", "Settings: old NOVA.CFG used" ou "Settings damaged: defaults used". Nenhum deve aparecer em uso normal. Se aparecer, guarde uma cópia do `NOVA.SAV`.
+
+Risco: é a primeira vez que o NOVA grava as configurações por cima de um arquivo existente nesta câmera. O PC simula a lógica e os cortes de energia, não o sistema de arquivos da Panasonic.
+Voltar ao .3: ele lê o `NOVA.CFG`, com as configurações de antes do .4. Ao retornar ao .4, vale o `NOVA.SAV`.
+
+### majorton23.5: atalhos para filmes e LUTs
+
+- [ ] Interface mostra "Open Film with" e "Open LUT with", os dois em Off. A tecla que abre o NOVA continua a mesma.
+- [ ] Escolha uma tecla livre para Film. Feche o menu e segure a tecla: abre direto na prateleira de filmes. Fn2 volta para a Home.
+- [ ] Escolha a outra tecla livre para LUT e segure: abre Live LUT.
+- [ ] Um toque curto em cada uma das três teclas ainda faz a função normal da câmera.
+- [ ] Tente escolher para Film a tecla do NOVA: aparece "Key already used by: Open NOVA with".
+- [ ] Desligue, tire a bateria por 10 segundos e ligue: os atalhos continuam.
+
+Observação: segurar DISP. enquanto a câmera liga continua pulando o NOVA. O atalho só vale depois que ele iniciou.
+
+### Não executado no computador
+
+O emulador do repositório precisa de dumps de memória que não temos. `test/boot/emu_boot.py` e `emu_cfgrt.py` ainda esperam a gravação em `NOVA.CFG` e precisariam ser adaptados. No lugar: `host/test_sav.sh` e `host/test_keys.sh`.

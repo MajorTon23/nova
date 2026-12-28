@@ -19,7 +19,7 @@ If a start with NOVA does not finish – the camera froze, or the battery was pu
 so the camera starts normally. This is a safety feature.
 
 - Switch off and on again: NOVA tries again (and says so in the chip).
-- If it keeps happening, reinstall with `nova_card.py install`, then reset the settings (delete `NOVA.CFG`).
+- If it keeps happening, reinstall with `nova_card.py install`, then reset the settings (delete `NOVA.SAV` and `NOVA.CFG`).
 - Please report it, with the NOVA version (`nova_card.py status`) and what you did just before.
 
 ## NOVA is in English although I chose another language

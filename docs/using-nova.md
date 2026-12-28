@@ -38,7 +38,7 @@ same way.
    NOVA-MANIFEST.json  list of files and checksums
    README.txt          short instructions
    LUTS\               your own LUTs (optional, you create this folder)
-   NOVA.CFG            your settings (NOVA creates it)
+   NOVA.SAV            your settings, in two copies (NOVA creates it; an older NOVA.CFG is read once and kept)
    ```
 
 3. Eject the card safely, put it in the camera and switch on.
@@ -120,12 +120,12 @@ camera's own screen (for example Photo Style) open that screen and come back to 
 
 ## Settings
 
-NOVA **saves your settings automatically** to `NOVA.CFG` on the card, a couple of seconds after a change, once the
+NOVA **saves your settings automatically** to `NOVA.SAV` on the card, a couple of seconds after a change, once the
 menu is closed. You never need to save by hand.
 
-- **Keep settings when updating:** do nothing; releases never contain `NOVA.CFG`.
-- **Same settings on another card:** copy `NOVA.CFG` over.
-- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.CFG` on the computer.
+- **Keep settings when updating:** do nothing; releases never contain `NOVA.SAV` or `NOVA.CFG`.
+- **Same settings on another card:** copy `NOVA.SAV` over.
+- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.SAV` and `NOVA.CFG` on the computer.
 - Files named `NOVA.RUN`, `NOVA.NEW` and `NOVACS01.BIN`, `NOVACS02.BIN`, … also belong to NOVA. Leave them.
 
 Video modes (open gate, 4K 24p, hidden quality, 4K bitrate) are re-applied at start-up only if the camera is set up
