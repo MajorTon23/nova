@@ -351,7 +351,13 @@ the original author.
   - **YukinoWD**: address extraction fix from frxncyyy/nova PR #33, included in the base by `380543f`; the idea of
     restoring the photo grain at start-up, from nova-WD 1.0.5; from the
     [nova-WD fork](https://github.com/YukinoWD/nova-addFavorite) (tag `NOVA-WD_V1.0.5`), adapted: settings in `NOVA.SAV`
-    with two checksummed copies `a044392`, and "Open Film with" / "Open LUT with" `7fde076`.
+    with two checksummed copies `a044392`, and "Open Film with" / "Open LUT with" `7fde076`;
+    from [nova-zh-wd](https://github.com/YukinoWD/nova-zh-wd) 1.0.6, commit `f391241`, the ideas of showing the time of the
+    last save and of placing "Apply at start-up" next to NOVA Fn; list scrolling with the current screen height, from
+    frxncyyy/nova PR #33.
+  - **Andrea Faggin** ([zsavajji/nova](https://github.com/zsavajji/nova)): the list scrolling fix above as commit `e79e8f9`.
+  - **vascodsferreira** ([vascodsferreira/nova](https://github.com/vascodsferreira/nova), branch `audit-fixes`, commit
+    `787300a`), adapted: autosave retry, `.cube` domain check, LUT byte mask, memory barrier.
   - **Minh9897** ([NOVA Super](https://github.com/Minh9897/nova), NOVA 1.1.0, commit `f7f022e`), adapted: Tools > Recipes
     and the Fn "Recipe picker"; film, LUT and grain names in the JPEG's XMP.
   - **Seiry Yu** ([seiry/nova-zh-cn](https://github.com/seiry/nova-zh-cn)), adapted: films saved by name, films without a
@@ -363,7 +369,9 @@ the original author.
     `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`,
     choice of the screen NOVA opens at `0bd916d`,
     start-up no longer skipped after one short start `9598ca1`,
-    security review `5383003`, `1eeeada`, `9d26e0f`, `f92db04` ([report](docs/majorton23/security-review.md)), and the adaptations and tests of the items above.
+    security review `5383003`, `1eeeada`, `9d26e0f`, `f92db04` ([report](docs/majorton23/security-review.md)),
+    up to 255 card LUTs `0ae7b60`, folders as categories `f1573c0`, card LUT previews `c58431c`,
+    `tools/organize_luts.py` `3ed520f`, and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
 

@@ -177,6 +177,76 @@ Não publique o `NOVASND.BIN`: ele contém o som original da Panasonic.
 
 O que mudou: o NOVA não carrega mais o `NOVACS01.BIN` na câmera ao ligar. Detalhes em `docs/majorton23/security-review.md`.
 
+### majorton23.15: até 255 LUTs no cartão
+
+Antes: deixe seus 97 LUTs onde estão, soltos em `LUTS`. Copie `pacotes/luts-teste/versao1/ZTROCA.CUB` e `pacotes/luts-teste/ZQUEBRA.CUB` para `LUTS`.
+
+- [ ] Ainda no build anterior, ligue 3 vezes e anote os segundos até o NOVA ficar pronto. Repita neste build: o tempo é parecido.
+- [ ] Live LUT > On the card mostra 99 (os 97 mais os 2 de teste), em ordem alfabética. Antes apareciam só 11.
+- [ ] Desça até o fim da lista e volte: não trava e nenhum nome aparece trocado.
+- [ ] Carregue um LUT do começo, um do meio e um do fim: a imagem muda nos três. Na primeira vez pode levar alguns segundos.
+- [ ] Carregue de novo um dos três: agora entra mais rápido.
+- [ ] Seu LUT salvo, seus favoritos e suas receitas continuam certos.
+- [ ] Marque como favorito um LUT do fim da lista, tire a bateria por 10 segundos e ligue: continua lá.
+- [ ] ZQUEBRA: tente carregar. Aparece como "NOT USABLE" e os outros continuam funcionando.
+- [ ] Carregue ZTROCA (imagem avermelhada) e desligue. No computador, substitua pelo de `versao2`. Ligue: a imagem fica azulada.
+- [ ] Com um LUT do cartão ativo, tire 5 fotos e grave 10 segundos de vídeo: abrem normais.
+- [ ] Fotografe logo depois de ligar, enquanto o NOVA prepara os LUTs: a câmera responde como sempre.
+
+### majorton23.16: pastas viram categorias
+
+Primeiro, sem mudar nada no cartão:
+
+- [ ] Os 97 LUTs soltos aparecem em On the card, como no .15.
+
+Depois, organize o cartão no computador, a partir da pasta `majorton23`:
+
+```
+python3 tools/organize_luts.py /Volumes/LUMIX            (só mostra o que faria)
+python3 tools/organize_luts.py /Volumes/LUMIX --apply    (move)
+```
+
+Os nomes das pastas são sugestões minhas. Para trocar, edite `tools/lut-folders.txt` antes (até 8 letras ou números).
+
+- [ ] O Live LUT mostra uma categoria por pasta: FILMCOR, FILMPB, FOTOCOR, FOTOPB, FUJI, JAPCOR, JAPPB, LEICA e LEICALUX.
+- [ ] Os números ao lado das categorias, somados aos de On the card, dão o total de LUTs do cartão.
+- [ ] Abra três categorias e carregue um LUT de cada: a imagem muda.
+- [ ] O LUT salvo, os favoritos e as receitas de antes da organização continuam funcionando, sem marcar de novo.
+- [ ] Copie um mesmo LUT para duas pastas: aparecem os dois, cada um com o nome da sua pasta. Marque só um como favorito: o outro não fica marcado.
+- [ ] Tire a bateria por 10 segundos e ligue: o LUT ativo e os favoritos voltaram.
+
+### majorton23.17: prévia dos LUTs do cartão no menu
+
+- [ ] Interface > "LUT previews in the menu" vem **desligado**. Assim, um LUT ainda não lido mostra "PREVIEW NOT READY YET" e tudo age como no .16.
+- [ ] Ligue. Pare num LUT ainda não lido: aparece "PREPARING…" com a porcentagem subindo, e depois as cores do LUT. Anote os segundos (minha estimativa, sem medida na câmera, é de uns 4).
+- [ ] Desça rápido por 20 LUTs: a lista não engasga.
+- [ ] Durante o "PREPARING…", aperte uma seta: a câmera responde na hora.
+- [ ] Durante o "PREPARING…", feche com meio disparo e tire uma foto: normal.
+- [ ] Durante o "PREPARING…", feche o menu e comece um vídeo de 10 segundos: normal.
+- [ ] Desligue a opção e use o menu por um minuto: igual ao .16.
+
+### majorton23.18: correções trazidas de outros forks
+
+Antes: copie `pacotes/luts-teste/ZDOMAIN.CUB` para `LUTS`.
+
+- [ ] Mude um ajuste, feche o menu, espere 10 segundos e tire a bateria. Ao ligar, o ajuste está salvo.
+- [ ] ZDOMAIN: ao tentar carregar, é marcado como "NOT USABLE". Seus LUTs continuam carregando.
+- [ ] Troque de filme e de LUT 20 vezes seguidas com a imagem ao vivo na tela: sem cores estranhas nem travamento.
+- [ ] Numa lista longa, com as dicas de teclas no rodapé, desça até o último item: ele aparece inteiro.
+- [ ] Se você usa "Save / restore camera settings": restaure e espere 10 segundos. Os ajustes da câmera e os do NOVA ficam certos. Se não usa, pule.
+
+A nova tentativa de salvar a cada 30 segundos, quando o cartão recusa a gravação, foi testada só no computador.
+
+### majorton23.19: hora do salvamento e "Apply at start-up"
+
+- [ ] Confira o relógio da câmera. Mude um ajuste, feche o menu, espere 10 segundos e abra Tools: "NOVA settings" mostra "Saved" com a data e a hora certas.
+- [ ] O texto cabe na linha e no painel ao lado, também no idioma que você usa.
+- [ ] Tire a bateria por 10 segundos e ligue: mostra "Up to date" com a mesma hora.
+- [ ] Interface: "Apply at start-up" está logo abaixo de "NOVA Fn", com o mesmo valor de antes, e saiu de dentro da página NOVA Fn.
+- [ ] Com uma função no botão Fn e "Apply at start-up" ligado, tire a bateria por 10 segundos e ligue: o botão já funciona sem abrir o menu.
+- [ ] Desligue "Apply at start-up", tire a bateria por 10 segundos e ligue: a função do Fn não é instalada sozinha.
+- [ ] Volta de versão: coloque o .14 e ligue. Filme e ajustes estão lá; os LUTs em pastas não aparecem, é esperado. Volte ao .19: tudo de volta, e só o LUT ativo pode ter que ser escolhido de novo.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
