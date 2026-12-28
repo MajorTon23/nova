@@ -352,8 +352,18 @@ the original author.
     restoring the photo grain at start-up, from nova-WD 1.0.5; from the
     [nova-WD fork](https://github.com/YukinoWD/nova-addFavorite) (tag `NOVA-WD_V1.0.5`), adapted: settings in `NOVA.SAV`
     with two checksummed copies `a044392`, and "Open Film with" / "Open LUT with" `7fde076`.
+  - **Minh9897** ([NOVA Super](https://github.com/Minh9897/nova), NOVA 1.1.0, commit `f7f022e`), adapted: Tools > Recipes
+    and the Fn "Recipe picker"; film, LUT and grain names in the JPEG's XMP.
+  - **Seiry Yu** ([seiry/nova-zh-cn](https://github.com/seiry/nova-zh-cn)), adapted: films saved by name, films without a
+    table refused, and the Leica looks `cb1736b`; Fuji PRO Neg. Std and Hi `6d91221`; `SHUTTER.WAV` shutter sound with
+    volume `e6cb818`, `151e988`, `8ad78e8`, `7353a36`.
+  - **ChienNG** ([s3rcc/nova](https://github.com/s3rcc/nova)): high quality JPEG playback `faaebee`, from
+    frxncyyy/nova PR #51.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
     `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`,
-    choice of the screen NOVA opens at `0bd916d`.
+    choice of the screen NOVA opens at `0bd916d`,
+    start-up no longer skipped after one short start `9598ca1`, and the adaptations and tests of the items above.
+
+"Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
 
 <p align="center"><sub>NOVA is an unofficial community project. Not affiliated with Panasonic. No warranty.</sub></p>
