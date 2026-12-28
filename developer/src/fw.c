@@ -529,7 +529,7 @@ static void mailbox_service(void)
  *   1. wait until the camera is ready: UI app 1 (shooting screen), live-view memory mode 0x18, postboot1 resident (the swap
  *      funnel site 0x964408 holds its original bytes or our own branch), all of it stable for READY_STABLE_MS;
  *      DISP. held at any time during this wait = safe start (NOVA stays out, as when it is held at the entry);
- *   2. crash-loop breaker: a:\NOVA.RUN says "starting" if the previous start never reached "ready" -> this start is
+ *   2. crash-loop breaker: a:\NOVA.RUN says "starting twice" if the two starts before never reached "ready" -> this start is
  *      skipped (no hook, no patch, no setting applied; "skipped" is written so the next start runs normally);
  *   3. "starting" written, settings loaded (NOVA.CFG), key hook (original bytes checked) and features applied;
  *   4. "ready" written UP_SETTLE_MS after the bring-up finished with the HUD composing (b19; was READY_CONFIRM_MS = 10 s,
@@ -539,14 +539,33 @@ static void mailbox_service(void)
 #define READY_CONFIRM_MS 10000
 #define UP_SETTLE_MS     2000              /* b19: NOVA.RUN "ready" this long after the bring-up (features applied), once the HUD composed a frame */
 #define UP_SETTLE_MAX_MS 5000              /* ... or this long after the bring-up without a composed frame */
+extern int nova_unhooked;
 static const char RUN_PATH[] = "a:\\NOVA.RUN";
-static int boot_marker(void)               /* 1 = the previous start did not reach "ready", 2 = the previous start was skipped */
+/* majorton23: one start cut short is most often a camera switched off again within a few seconds, not a crash, and it made the
+ * next start go without NOVA. Now it takes two in a row. The first line is what the builds before this one read, too. */
+enum { BM_CLEAN, BM_ONE, BM_SKIPPED, BM_TWO };
+static int boot_marker(void)               /* what NOVA.RUN says about the starts before: BM_* */
 {
-    char b[16]; int n = p_file_read(RUN_PATH, b, sizeof b - 1); if (n < 7) return 0;
-    if (b[0] == 's' && b[1] == 'k' && b[2] == 'i' && b[3] == 'p') return 2;
-    return n >= 8 && b[0] == 's' && b[1] == 't' && b[2] == 'a' && b[3] == 'r' && b[4] == 't' && b[5] == 'i' && b[6] == 'n' && b[7] == 'g';
+    char b[24]; int n = p_file_read(RUN_PATH, b, sizeof b - 1); if (n < 7) return BM_CLEAN; b[n] = 0;
+    const char *w[] = { "skipped", "starting twice", "starting" }; static const u8 r[] = { BM_SKIPPED, BM_TWO, BM_ONE };
+    for (int i = 0; i < 3; i++) { int k = 0; while (w[i][k] && b[k] == w[i][k]) k++; if (!w[i][k]) return r[i]; }
+    return BM_CLEAN;
 }
-static void boot_mark(const char *w) { int n = 0; while (w[n]) n++; p_file_write(RUN_PATH, w, (u32)n); }
+static int boot_mark(const char *w) { int n = 0; while (w[n]) n++; return p_file_write(RUN_PATH, w, (u32)n) == n; }   /* 1 = on the card */
+/* 1 = start NOVA, 0 = this start goes without it; NOVA.RUN is marked either way */
+static int boot_begin(int before)
+{
+    if (before == BM_TWO) { boot_mark("skipped\n"); return 0; }
+    boot_mark(before == BM_ONE ? "starting twice\n" : "starting\n"); return 1;
+}
+/* "ready", then one line on how this start went (ms since power-on), to tell a slow start from a skipped one */
+static int boot_mark_ready(int before)
+{
+    char t[128]; int n = 0; const char *const k[] = { "ready\nentry=", " task=", " liveview=", " running=", " unhooked=", " before=" };
+    const u32 v[] = { nova_boot.t_entry, nova_boot.t_task, nova_boot.t_lv, nova_boot.t_running, (u32)(nova_unhooked < 0 ? 0 : nova_unhooked), (u32)before };
+    for (int i = 0; i < 6; i++) { for (const char *s = k[i]; *s; s++) t[n++] = *s; char d[12]; int m = 0; u32 x = v[i]; do { d[m++] = (char)('0' + x % 10); x /= 10; } while (x); while (m) t[n++] = d[--m]; }
+    t[n++] = '\n'; t[n] = 0; return boot_mark(t);
+}
 static int fw_ready(void)
 {
     if (st_ui_app() != 1 || p_peek32(0x03c5b1f4) != 0x18) return 0;
@@ -585,7 +604,7 @@ static void nova_bringup(int first)
 }
 static void nova_task(u32 exinf)
 {
-    int first = (int)exinf;
+    int first = (int)exinf, boot_before = BM_CLEAN; u32 up_try = 0, up_gap = 500;
     nova_boot.stage = NB_WAIT; nova_boot.t_task = sys_ticks(); boot_led(NB_WAIT);
     u32 stable_since = 0, disp_since = 0;
     for (;;) {                                                           /* 1. wait for the firmware */
@@ -600,13 +619,12 @@ static void nova_task(u32 exinf)
     }
     nova_boot.t_lv = sys_ticks();
     if (nova_boot.stage != NB_SAFE) {
-        int mk = first ? boot_marker() : 0;
-        if (mk == 1) {                                                   /* 2. the previous start never got to "ready" */
-            boot_mark("skipped\n"); nova_boot.skipped = 1; nova_boot.stage = NB_SKIPPED; boot_led(NB_SKIPPED);
+        int mk = boot_before = first ? boot_marker() : BM_CLEAN;
+        if (first && !boot_begin(mk)) {                                              /* 2. the two starts before never got to "ready" */
+            nova_boot.skipped = 1; nova_boot.stage = NB_SKIPPED; boot_led(NB_SKIPPED);
         } else {
-            if (first) boot_mark("starting\n");
             nova_bringup(first);                                        /* 3. */
-            if (mk == 2) feat_note(tr("NOVA skipped the last start: the one before did not finish"), 9000);
+            if (mk == BM_SKIPPED) feat_note(tr("NOVA skipped the last start: the one before did not finish"), 9000);
         }
     }
     if (!nova_running()) { for (;;) { S.loops++; S.heartbeat = 0; mailbox_service(); boot_led_tick(sys_ticks()); dly_tsk(50); } }   /* skipped / safe start: PC mailbox only */
@@ -618,7 +636,7 @@ static void nova_task(u32 exinf)
          * (or UP_SETTLE_MAX_MS without it, e.g. a start in playback): a crash-loop can only come from the bring-up (hooks
          * going in), and a normal power-off between RUNNING and the old 10 s READY made every second start a false skip. */
         if (first && !up_marked && now - up_t0 >= UP_SETTLE_MS &&
-            (hud_get_stats()->presents != up_p0 || now - up_t0 >= UP_SETTLE_MAX_MS)) { boot_mark("ready\n"); up_marked = 1; }
+            (hud_get_stats()->presents != up_p0 || now - up_t0 >= UP_SETTLE_MAX_MS) && now - up_try >= up_gap) { up_try = now; if (boot_mark_ready(boot_before)) up_marked = 1; else if (nova_fs_ok() && up_gap < 30000) up_gap *= 2; }   /* again until it is on the card (a movie started right away closes it) */
         if (nova_boot.stage == NB_RUNNING && now - nova_boot.t_running >= READY_CONFIRM_MS) {   /* stage READY (diagnostics) 10 s after RUNNING */
             nova_boot.stage = NB_READY; nova_boot.t_ready = now; boot_led(NB_READY); }
         boot_led_tick(now);
