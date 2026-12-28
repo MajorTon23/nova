@@ -95,13 +95,88 @@ O emulador do repositório precisa de dumps de memória que não temos. `test/bo
 - [ ] Use o atalho de filmes 10 vezes, fechando sempre com meio disparo. Depois use o de LUT: abre Live LUT, e Fn2 volta para a tela inicial.
 - [ ] Desligue, tire a bateria por 10 segundos e ligue: a escolha foi mantida.
 
+## Etapas 3 a 5 e correção da partida
+
+Compilados em 28/12/2026 sem teste na câmera entre um e outro. Teste na ordem. Se um falhar, pare nele e volte ao anterior: o problema está no que aquele build acrescentou.
+
+### majorton23.7: receitas
+
+Antes: copie a pasta `NOVAREC` de teste (R1, R2, R3 e a R8 quebrada de propósito) para a raiz do cartão.
+
+- [ ] Carregue um filme qualquer e anote qual é. Abra Tools > Recipes: aparecem R1 Warm Portrait, R2 Punchy Slide e R3 Soft BW. R8 aparece como inválida.
+- [ ] Passe por R1, R2 e R3: a imagem ao vivo muda a cada uma. R8 não muda nada.
+- [ ] Aperte DISP. (prévia ao vivo) e depois PLAY: alterna entre a receita e o look de antes.
+- [ ] Saia com Fn2 sem confirmar: volta exatamente o filme anotado. Repita saindo com meio disparo.
+- [ ] Escolha R1 com SET, feche e tire uma foto: o look é o da R1.
+- [ ] Atribua a função Fn "Recipe picker" a uma tecla e use: abre a mesma lista.
+- [ ] Sem a pasta NOVAREC no cartão, a tela avisa que não há receitas e nada trava.
+
+### majorton23.8: nome do filme no JPEG
+
+- [ ] Tools mostra "Film name in JPEG" **desligado**. Tire 2 fotos assim.
+- [ ] Ligue. Com um filme carregado, tire 3 fotos em RAW+JPEG e espere 10 segundos sem mexer.
+- [ ] Faça uma rajada de 10 fotos e espere 30 segundos.
+- [ ] Tire uma foto e desligue a câmera na hora (menos de 4 segundos). A foto deve abrir normal; só fica sem o nome.
+- [ ] Todas as fotos abrem na câmera e no computador. Os RAW abrem no seu editor.
+- [ ] Deixe o cartão no Mac para eu conferir os arquivos.
+
+### majorton23.9: filme salvo pelo nome
+
+- [ ] Ao ligar, o filme, os favoritos e os recentes são os mesmos do .8.
+- [ ] Troque de filme, tire a bateria por 10 segundos e ligue: o filme voltou.
+- [ ] Marque e desmarque um favorito: a prateleira Favorites acompanha.
+
+### majorton23.10: looks Leica e Fuji
+
+**Este pacote troca também o `NOVALUTS.BIN`.** Guarde o antigo.
+
+- [ ] Antes de copiar o `NOVALUTS.BIN` novo: tente carregar Leica Vivid. A câmera recusa com "Film LUT not found" e o filme em uso continua.
+- [ ] Copie o `NOVALUTS.BIN` novo. Leica Vivid e Natural (Colour), Monochrome e Monochrome HC (B&W) carregam e mudam a imagem.
+- [ ] PRO Neg. Std e PRO Neg. Hi, da Fujifilm, estão em Colour e carregam.
+- [ ] Os dois monocromáticos não têm tom de cor na tela nem na foto.
+- [ ] Seu filme salvo, seus favoritos e recentes não mudaram. Seus LUTs do cartão continuam na lista.
+
+### majorton23.11: reprodução em alta qualidade
+
+- [ ] Com "High quality playback" **desligado**, a reprodução é igual à de antes.
+- [ ] Ligue. Reveja 10 fotos novas em tela cheia: abrem, mais nítidas e talvez um pouco mais devagar.
+- [ ] Dê zoom, passe rápido por 30 fotos, abra a grade de miniaturas e um vídeo: nada trava.
+- [ ] Reveja fotos antigas e, se tiver, uma de outra câmera ou editada no computador.
+- [ ] Desligue a opção: volta ao normal sem reiniciar.
+
+### majorton23.12: som do obturador
+
+Antes: copie o `SHUTTER.WAV` de teste para a raiz do cartão.
+
+- [ ] Com a opção **desligada**, o som da câmera é o de sempre, mesmo com o arquivo no cartão.
+- [ ] Ligue SHUTTER.WAV, feche o menu e espere 10 segundos: "Current sound" mostra SHUTTER.WAV. O arquivo `NOVASND.BIN` aparece no cartão.
+- [ ] Foto com obturador eletrônico e som ligado na câmera: toca o som novo.
+- [ ] Foto com obturador mecânico: toca o som novo. "Mechanical shutter" em Off não toca, e Low e High mudam o volume.
+- [ ] Faça uma rajada e um vídeo: sem travar e sem som no meio do vídeo.
+- [ ] Desligue a opção: volta o som original.
+
+Não publique o `NOVASND.BIN`: ele contém o som original da Panasonic.
+
+### majorton23.13: NOVA sobe ao ligar
+
+- [ ] Ligue, espere o NOVA aparecer e desligue em menos de 2 segundos. Ligue de novo: o NOVA sobe (antes, pulava).
+- [ ] Ligue e comece um vídeo logo que der. Pare depois de 10 segundos, desligue e ligue: o NOVA sobe.
+- [ ] Ligue e desligue 10 vezes, com cerca de 10 segundos ligada em cada uma: o NOVA sobe nas 10.
+- [ ] Segurar DISP. ao ligar ainda pula o NOVA uma vez.
+- [ ] Se falhar alguma vez: **não religue**. Desligue, copie o `NOVA.RUN` do cartão e anote o que fez antes.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
 
-Relato do testador (27/12/2026): ao iniciar o teste do .4, o NOVA não subiu direto. O mesmo já acontecia no NOVA original e no da Elaina, portanto não nasceu neste fork. Causa não determinada. A análise fica para depois da última etapa.
+Relato do testador (27/12/2026): ao iniciar o teste do .4, o NOVA não subiu direto. O mesmo já acontecia no NOVA original e no da Elaina, portanto não nasceu neste fork. Duas causas encontradas no código e corrigidas no majorton23.13, a confirmar na câmera:
 
-O que o código faz hoje (`developer/src/fw.c`, `nova_task`), como hipóteses a verificar:
+- Desligar de 2 a 5 segundos depois de o NOVA subir contava como travamento, e a ligada seguinte vinha sem NOVA. Agora são precisas duas seguidas.
+- A marca "ready" era dada como gravada mesmo quando a gravação falhava, por exemplo com um vídeo iniciado logo ao ligar. Agora o NOVA tenta até conseguir.
+
+O `NOVA.RUN` passou a guardar os tempos da partida, para o caso de haver outra causa.
+
+Hipóteses levantadas antes da correção (`developer/src/fw.c`, `nova_task`):
 
 1. **Proteção contra travamento.** Ao subir, o NOVA grava "starting" em `NOVA.RUN` e só troca para "ready" de 2 a 5 segundos depois. Se a câmera for desligada nesse intervalo, a próxima ligada pula o NOVA de propósito. Sinal: a ligada seguinte mostra "NOVA skipped the last start: the one before did not finish".
 2. **Espera pela tela de fotografar.** O NOVA só sobe com a câmera em live view. Se ela ligar em reprodução ou em um menu, ele espera.

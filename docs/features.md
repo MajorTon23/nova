@@ -37,6 +37,9 @@ characteristic white-balance shift before the LUT so Auto WB does not wash out w
   <img src="images/screens/s9-nova.png" alt="Film settings in the S9 menu" width="49%">
 </p>
 
+This fork adds six looks: Leica Vivid, Natural, Monochrome and Monochrome HC, and Fujifilm PRO Neg. Std and Hi. The Leica
+ones need a `NOVALUTS.BIN` with 330 records (`developer/gen/mkluts.py --append-to`); with an older file they are refused.
+
 A few stocks have no freely licensed source; they are NOVA's own recipes and are labelled **"recipe"** on the shelf.
 
 ## Grain and texture
@@ -187,9 +190,15 @@ row.
 - **Menu style** – NOVA or Lumix S9; **S9 menu guide line**; **S9 selection colour** (yellow or amber).
 - **Accent colour** – Lumix yellow, Leica red, Teal, Mono.
 - **Open NOVA with** – hold MENU, DISP. or Fn1 (a short press keeps its normal function).
+- **NOVA opens at** – the last screen, or always the start screen.
+- **Open Film with**, **Open LUT with** – hold a free key to go straight there. Off by default.
 - **Status chip in live view**, **Start-up indicator** (Off / LED / Screen / LED + Screen), **Touch control**.
 - **Camera menu theme** – restyles the camera's own menus like recent Lumix bodies, in five steps
   (colours, flat images, black background, typeface, S9 rows).
+- **High quality playback** (firmware 1.3, off by default) – photos from the full image instead of the built-in preview.
+- **Shutter sound** (off by default) – plays `SHUTTER.WAV` from the card (PCM, 8 to 96 kHz, up to about 1.2 s), also after
+  mechanical shots, with its own volume. The camera's sound is first copied to `NOVASND.BIN`; that file holds
+  Panasonic data, so do not share it. Details: [shutter-sound.md](../developer/docs/shutter-sound.md).
 
 <p>
   <img src="images/screens/interface.png" alt="Interface page" width="49%">
@@ -199,6 +208,12 @@ row.
 ## Tools
 
 - **NOVA settings** – shows that settings are saved automatically (`NOVA.SAV`).
+- **Recipes** – up to eight named looks from the card, `NOVAREC\R1.NVR` to `R8.NVR`, with live preview. DISP. shows the
+  picture, PLAY compares with your look, SET applies, leaving puts your look back. Also as the Fn function
+  "Recipe picker". Write recipe files with `developer/tools/mkrecipe.py`.
+- **Film name in JPEG** (off by default) – adds film, LUT and grain names as XMP to each JPEG, 4 seconds after the last
+  shot. It uses empty space the camera leaves in the file: picture, Exif and file size stay the same. RAW files are
+  not opened.
 - **Reset NOVA settings** – everything back to default (asks first).
 - **USB webcam (1080p, 30 fps)** – streams crisp 1920×1080 MJPEG over the camera's USB cable (virtual HDMI path,
   no capture card needed) using the standalone **NOVA Webcam** app for Windows, macOS and Linux. Tested on my Lumix

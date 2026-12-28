@@ -37,6 +37,8 @@ same way.
    THEMEDCW.BIN        menu theme
    NOVA-MANIFEST.json  list of files and checksums
    README.txt          short instructions
+   NOVAREC\            your recipes R1.NVR to R8.NVR (optional, you create this folder)
+   SHUTTER.WAV         your shutter sound (optional)
    LUTS\               your own LUTs (optional, you create this folder)
    NOVA.SAV            your settings, in two copies (NOVA creates it; an older NOVA.CFG is read once and kept)
    ```
