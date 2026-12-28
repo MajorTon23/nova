@@ -52,12 +52,12 @@ Antes: copie o `NOVA.CFG` atual do cartão para o backup. Ele não é apagado ne
 
 ### majorton23.4: configurações em NOVA.SAV
 
-- [ ] Primeira ligada: a câmera liga normalmente, sem aviso de configuração, e tudo continua como estava (filme, Grain, favoritos, recentes, tecla que abre o NOVA).
-- [ ] Espere 10 segundos na tela de fotografar, desligue e veja o cartão no computador: existe `NOVA.SAV` com 12.288 bytes, e o `NOVA.CFG` continua lá.
-- [ ] Mude o filme e o Grain, feche o menu, espere 10 segundos, desligue, tire a bateria por 10 segundos e ligue. As mudanças foram mantidas.
-- [ ] Repita umas 3 vezes com mudanças diferentes, para usar as duas cópias.
-- [ ] Tools > NOVA settings mostra "Saved" ou "Up to date".
-- [ ] Fotografe umas 10 vezes em RAW+JPEG logo depois de mudar algo. Nada trava.
+- [x] Primeira ligada: a câmera liga normalmente, sem aviso de configuração, e tudo continua como estava (filme, Grain, favoritos, recentes, tecla que abre o NOVA).
+- [x] Espere 10 segundos na tela de fotografar, desligue e veja o cartão no computador: existe `NOVA.SAV` com 12.288 bytes, e o `NOVA.CFG` continua lá.
+- [x] Mude o filme e o Grain, feche o menu, espere 10 segundos, desligue, tire a bateria por 10 segundos e ligue. As mudanças foram mantidas.
+- [x] Repita umas 3 vezes com mudanças diferentes, para usar as duas cópias.
+- [x] Tools > NOVA settings mostra "Saved" ou "Up to date".
+- [x] Fotografe umas 10 vezes em RAW+JPEG logo depois de mudar algo. Nada trava.
 
 Avisos possíveis ao ligar: "Settings: backup copy used", "Settings: old NOVA.CFG used" ou "Settings damaged: defaults used". Nenhum deve aparecer em uso normal. Se aparecer, guarde uma cópia do `NOVA.SAV`.
 
@@ -66,15 +66,50 @@ Voltar ao .3: ele lê o `NOVA.CFG`, com as configurações de antes do .4. Ao re
 
 ### majorton23.5: atalhos para filmes e LUTs
 
-- [ ] Interface mostra "Open Film with" e "Open LUT with", os dois em Off. A tecla que abre o NOVA continua a mesma.
-- [ ] Escolha uma tecla livre para Film. Feche o menu e segure a tecla: abre direto na prateleira de filmes. Fn2 volta para a Home.
-- [ ] Escolha a outra tecla livre para LUT e segure: abre Live LUT.
-- [ ] Um toque curto em cada uma das três teclas ainda faz a função normal da câmera.
-- [ ] Tente escolher para Film a tecla do NOVA: aparece "Key already used by: Open NOVA with".
-- [ ] Desligue, tire a bateria por 10 segundos e ligue: os atalhos continuam.
+- [x] Interface mostra "Open Film with" e "Open LUT with", os dois em Off. A tecla que abre o NOVA continua a mesma.
+- [x] Escolha uma tecla livre para Film. Feche o menu e segure a tecla: abre direto na prateleira de filmes. Fn2 volta para a Home.
+- [x] Escolha a outra tecla livre para LUT e segure: abre Live LUT.
+- [x] Um toque curto em cada uma das três teclas ainda faz a função normal da câmera.
+- [x] Tente escolher para Film a tecla do NOVA: aparece "Key already used by: Open NOVA with".
+- [x] Desligue, tire a bateria por 10 segundos e ligue: os atalhos continuam.
 
 Observação: segurar DISP. enquanto a câmera liga continua pulando o NOVA. O atalho só vale depois que ele iniciou.
 
 ### Não executado no computador
 
 O emulador do repositório precisa de dumps de memória que não temos. `test/boot/emu_boot.py` e `emu_cfgrt.py` ainda esperam a gravação em `NOVA.CFG` e precisariam ser adaptados. No lugar: `host/test_sav.sh` e `host/test_keys.sh`.
+
+### Resultado da Etapa 2 (27/12/2026): aprovada
+
+- .4: aprovado pelo testador. No cartão, as duas cópias do `NOVA.SAV` estavam íntegras (gravações 2 e 3), as 116 configurações vieram do `NOVA.CFG`, e as 10 fotos RAW+JPEG (`P1000726` a `P1000735`) estavam sem corrupção.
+- .5: aprovado pelo testador. Depois do teste, a leitura do código revelou um defeito: após cerca de 9 usos fechando com X ou meio disparo, o atalho abria a tela errada. Corrigido no .6.
+- Ocorrência ao iniciar o teste do .4: ver P1 em "Pendências para o final".
+
+## Etapa 3
+
+### majorton23.6: onde o NOVA abre
+
+- [ ] Interface mostra "NOVA opens at" em "Last screen". Assim, tudo funciona como antes.
+- [ ] Mude para "Home". Abra os filmes pelo atalho, feche com meio disparo e segure a tecla do NOVA: abre na tela inicial.
+- [ ] Repita vindo do Live LUT e de uma página qualquer.
+- [ ] Use o atalho de filmes 10 vezes, fechando sempre com meio disparo. Depois use o de LUT: abre Live LUT, e Fn2 volta para a tela inicial.
+- [ ] Desligue, tire a bateria por 10 segundos e ligue: a escolha foi mantida.
+
+## Pendências para o final
+
+### P1: às vezes o NOVA não sobe ao ligar
+
+Relato do testador (27/12/2026): ao iniciar o teste do .4, o NOVA não subiu direto. O mesmo já acontecia no NOVA original e no da Elaina, portanto não nasceu neste fork. Causa não determinada. A análise fica para depois da última etapa.
+
+O que o código faz hoje (`developer/src/fw.c`, `nova_task`), como hipóteses a verificar:
+
+1. **Proteção contra travamento.** Ao subir, o NOVA grava "starting" em `NOVA.RUN` e só troca para "ready" de 2 a 5 segundos depois. Se a câmera for desligada nesse intervalo, a próxima ligada pula o NOVA de propósito. Sinal: a ligada seguinte mostra "NOVA skipped the last start: the one before did not finish".
+2. **Espera pela tela de fotografar.** O NOVA só sobe com a câmera em live view. Se ela ligar em reprodução ou em um menu, ele espera.
+3. **DISP. pressionado ao ligar.** Pula o NOVA uma vez, de propósito.
+4. **O carregador não leu o arquivo do cartão.** Fica antes do código do NOVA. Sem evidência a favor ou contra.
+
+Se acontecer de novo, antes de religar:
+
+- [ ] Anotar: bateria retirada ou só o botão? Cartão recém-trocado? Quanto tempo a câmera ficou ligada na vez anterior? Modo e tela em que ligou?
+- [ ] Desligar e copiar o `NOVA.RUN` do cartão. "skipped" confirma a hipótese 1. "ready" ou "starting" a descarta para aquela ligada. A próxima ligada normal apaga essa pista.
+- [ ] Na ligada seguinte, ver se o aviso "NOVA skipped the last start" aparece.
