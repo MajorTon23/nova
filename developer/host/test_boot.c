@@ -21,6 +21,7 @@ int main(void)
     put("starting\n"); ck(boot_marker() == BM_ONE, "file of an older build: starting"); put("skipped\n"); ck(boot_marker() == BM_SKIPPED, "skipped"); put("ready\n"); ck(boot_marker() == BM_CLEAN, "ready");
     put("starting twice\n"); ck(old_marker() == 1, "older builds read the new marks as before"); boot_mark_ready(0); ck(old_marker() == 0, "and ready");
     closed = 1; ck(!boot_mark_ready(0), "card busy: reported, tried again"); closed = 0; shortw = 1; ck(!boot_mark_ready(0), "cut write: reported"); shortw = 0;
+    put("starting\n"); closed = 1; ck(!on(0), "one unfinished start and a card that takes no mark: NOVA stays out"); put("ready\n"); ck(on(0), "a good start before: NOVA comes up"); closed = 0;
     for (int n = 0; n < 24; n++) { memset(f, 0xff, sizeof f); fl = n; ck(boot_marker() == BM_CLEAN, "garbage"); }
     printf("test_boot: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

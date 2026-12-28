@@ -518,8 +518,11 @@ static void mailbox_service(void)
     if (!nova_standalone || MB->req == MB->done) return;
     u32 r = 0xffffffff;
     switch (MB->cmd) {
+#ifdef NOVA_TEST          /* majorton23: calling any address and loading a file to any address are for the developer's build only */
     case 1: r = ((u32 (*)(u32, u32, u32, u32))MB->a[0])(MB->a[1], MB->a[2], MB->a[3], 0); break;      /* call */
     case 5: r = (u32)file_load((const char *)MB->a[0], (u8 *)MB->a[1], MB->a[2]); break;              /* load a file */
+#endif
+    default: break;
     }
     MB->ret = r; MB->done = MB->req;
 }
@@ -556,7 +559,7 @@ static int boot_mark(const char *w) { int n = 0; while (w[n]) n++; return p_file
 static int boot_begin(int before)
 {
     if (before == BM_TWO) { boot_mark("skipped\n"); return 0; }
-    boot_mark(before == BM_ONE ? "starting twice\n" : "starting\n"); return 1;
+    return boot_mark(before == BM_ONE ? "starting twice\n" : "starting\n") || before != BM_ONE;   /* a card that takes no mark cannot count to two */
 }
 /* "ready", then one line on how this start went (ms since power-on), to tell a slow start from a skipped one */
 static int boot_mark_ready(int before)
@@ -716,7 +719,9 @@ static void nova_inert_task(u32 exinf)
         S.loops++;
         if (nova_standalone && MB->req != MB->done) {
             u32 r = 0xfffffffeu;
+#ifdef NOVA_TEST
             if (MB->cmd == 1) r = ((u32 (*)(u32, u32, u32, u32))MB->a[0])(MB->a[1], MB->a[2], MB->a[3], 0);
+#endif
             MB->ret = r; MB->done = MB->req;
         }
         dly_tsk(50);

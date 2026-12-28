@@ -93,8 +93,11 @@ static u32 rd32(const u8 *p) { return rd16(p) | rd16(p + 2) << 16; }
 
 static int fread_all(u8 *dst, u32 len) { return p_fread(dst, len) == (int)len ? 0 : -1; }
 
+#define SKIP_MAX  0x100000u    /* a WAV with more than 1 MiB or 64 chunks before its samples is refused, not read for minutes */
+#define CHUNKS_MAX 64
 static int skip(u32 len, u8 *buf, u32 buf_len)
 {
+    if (len > SKIP_MAX) return -1;
     while (len) { u32 k = len < buf_len ? len : buf_len; if (fread_all(buf, k)) return -1; len -= k; }
     return 0;
 }
@@ -132,9 +135,10 @@ static int wav_to_block(u8 *buf, u32 buf_len, u32 *out_bytes)
 {
     u8 h[FMT_EXT_BYTES]; wav_fmt f = {0}; int have_fmt = 0;
     if (fread_all(h, 12) || rd32(h) != 0x46464952u || rd32(h + 8) != 0x45564157u) return SHUTSND_E_FORMAT;
-    for (;;) {
-        if (fread_all(h, 8)) return SHUTSND_E_FORMAT;
+    for (u32 chunks = 0, before = 0; ; chunks++) {
+        if (chunks >= CHUNKS_MAX || before > SKIP_MAX || fread_all(h, 8)) return SHUTSND_E_FORMAT;
         u32 id = rd32(h), len = rd32(h + 4), pad = len & 1;
+        before += len < SKIP_MAX ? len : SKIP_MAX;
         if (id == 0x20746d66u) {
             u32 head = len >= FMT_EXT_BYTES ? FMT_EXT_BYTES : 16;
             if (len < 16 || fread_all(h, head)) return SHUTSND_E_FORMAT;

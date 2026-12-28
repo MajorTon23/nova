@@ -266,7 +266,7 @@ static const char *inf_csfile(const item *it) { (void)it; static char b[16]; cs_
 static const item it_cs[] = {
  {"File number", IT_INT, 0, IC_SD_CARD, &cfg.g9_cs_slot, 0,0, 1,10,1,0, 0, 0, "a:\\NOVACS01.BIN .. NOVACS10.BIN", 0},
  {"Include C1-C3 slots", IT_TOGGLE, 0, IC_LAYERS, &cfg.g9_cs_cslots, 0,0, 0,0,0,0, 0, 0, "Also save the custom-mode slots", 0},
- {"Auto save + reload", IT_TOGGLE, FL_EXP, IC_SAVE, &cfg.g9_cs_auto, 0,0, 0,0,0,0, 0, 0, "Saves the camera settings to this file when they change (never while recording) and loads them when NOVA starts", 0},
+ {"Auto save", IT_TOGGLE, FL_EXP, IC_SAVE, &cfg.g9_cs_auto, 0,0, 0,0,0,0, 0, 0, "Saves the camera settings to this file when they change, never while recording. Nothing is loaded back into the camera", 0},
  {"Save to card", IT_ACTION, 0, IC_SAVE, 0, 0,0, 0,0,0,0, act_cs_save, 0, "Reads the camera's settings (no change to the camera) and writes the file", inf_csfile},
  {"Check file", IT_ACTION, 0, IC_CHECK_CIRCLE, 0, 0,0, 0,0,0,0, act_cs_check, 0, "Validates CRC, camera model, firmware and every value, without changing anything", 0},
  {"Delete file", IT_ACTION, FL_DANGER, IC_REMOVE, 0, 0,0, 0,0,0,0, act_cs_delete, 0, "Overwrites the file with an invalid header", 0},

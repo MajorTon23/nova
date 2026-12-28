@@ -1548,9 +1548,9 @@ void feat_autosave_tick(u32 now, int open)
     if (!cfg_write_safe_now(open)) { cfg_stats[3]++; return; }
     as_force = 0; cfg_write_now();
 }
-/* b21 (F.43): camera settings (NOVACSnn.BIN, G9 port 4) saved automatically and reloaded at NOVA start, switch
- * "Auto save + reload" (default on). Reload: at start-up, only when the file is valid and differs from the camera's current
- * settings (firmware apply chain in the UI task, g9cs_restore). Save: when the settings differ from the file for 10 s,
+/* b21 (F.43): camera settings (NOVACSnn.BIN, G9 port 4) saved to the card automatically, switch "Auto save".
+ * majorton23: they are no longer loaded into the camera at start-up. The camera keeps what is loaded in its permanent
+ * memory at the next power-off, so any card with such a file changed the settings of the body it was put in. Save: when the settings differ from the file for 10 s,
  * at most once a minute, with the NOVA.CFG rules (no menu, no recording, shooting screen, 4 s after a shutter press) and
  * the file gate (nova_fs_ok). Never in the first 20 s after NOVA came up (a reload may still be running). */
 int g9cs_init(void); int g9cs_payload_crc(int with_slots, u32 *crc); int g9cs_current_crc(int with_slots, u32 *crc); u32 g9cs_file_crc(int slot); int g9cs_save(int slot, int with_slots); int g9cs_restore(int slot, int with_slots);
@@ -1560,8 +1560,7 @@ void feat_cs_boot(void)
 {
     cs_t0 = p_ticks(); if (!cs_t0) cs_t0 = 1; cs_ok = g9cs_init();
     if (cs_ok || !cfg.g9_cs_auto) return;
-    u32 cur = 0; cs_file = g9cs_file_crc(cfg.g9_cs_slot);
-    if (cs_file && !g9cs_payload_crc(cfg.g9_cs_cslots, &cur) && cur != cs_file) { cs_auto_dbg[2] = g9cs_restore(cfg.g9_cs_slot, cfg.g9_cs_cslots); cs_auto_dbg[0]++; }
+    cs_file = g9cs_file_crc(cfg.g9_cs_slot);
 }
 static void cs_auto_tick(u32 now, int open)
 {

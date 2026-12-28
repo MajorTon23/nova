@@ -220,7 +220,7 @@ row.
   GX80 (region EG) on Linux and Windows (firmware 1.2 and 1.3). Optional **Camera HUD** overlay *(experimental, off by
   default)*. Full guide: **[docs/webcam.md](webcam.md)**.
 - **Save / restore camera settings** – save the camera's settings to the card (`NOVACSnn.BIN`), check or delete a saved
-  file. Restoring from the card is not in this build.
+  file. NOVA never loads such a file back into the camera; earlier builds did so at start-up when "Auto save + reload" was on.
 - **About** – NOVA version, firmware and the camera's **shutter count**.
 
 <p>
