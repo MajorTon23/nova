@@ -1,4 +1,5 @@
 /* NOVA features. Everything here changes RAM only (firmware image in RAM, never flash or EEPROM) and can be undone. */
+#include "g9_rating.h"
 #include "s9menu.h"                                 /* S9: */
 #include "feat.h"
 #include "hud.h"                                   /* b19: start-up chip only while the HUD composes */
@@ -1334,6 +1335,7 @@ void feat_screenshot(void)
     X(lut,0,MAXLUT) X(live,0,1) X(texture,0,3) X(cinelike,0,1) X(alc_off,0,1) X(ecm,0,1) X(cam_accent,0,5) \
     X(vq,0,8) X(br4k,0,3) X(open_gate,0,1) X(c24,0,4) X(sscan,0,1) X(lang,0,NOVA_LANG_MAX)
 extern int og_uv; void og_uv_changed(void);
+extern int jpg_meta;
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #define EXTRA_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
     X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) X(live_nd, live_nd, 0, 5, 0) X(live_nd_auto, live_nd_auto, 0, 1, 0) X(snap_on, snap_on, 0, 1, 0) X(snap_slot, snap_slot, 0, 5, 2) X(snap_hud, snap_hud, 0, 1, 1) X(snap_fullpress, snap_fullpress, 0, 1, 0) \
@@ -1341,7 +1343,7 @@ extern int og_uv; void og_uv_changed(void);
     X(cm_l4, cm_l[4], -50, 50, 0) X(cm_l5, cm_l[5], -50, 50, 0) X(cm_l6, cm_l[6], -50, 50, 0) X(cm_l7, cm_l[7], -50, 50, 0) \
     X(still_border, still_border, 0, 6, 0) X(still_date, still_date, 0, 3, 0) X(still_date_style, still_date_style, 0, 2, 0) \
     X(still_glow, still_glow, 0, 3, 0) X(still_glow_str, still_glow_str, 0, 2, 1) \
-    X(lut_opacity, ui_lut_strength, 0, 100, 100)
+    X(lut_opacity, ui_lut_strength, 0, 100, 100) X(jpg_meta, jpg_meta, 0, 1, 0)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
@@ -1724,6 +1726,7 @@ void feat_tick(u32 now, int open)
     g9p_tick(now, open);   /* G9P */
     if (menu_is_open()) open = 1;                        /* the Recipe picker Fn may just have opened the menu */
     feat_recipe_tick(now, open);
+    { extern volatile u32 nova_card_events; g9_meta_tick(now, open, jpg_meta, nova_card_events, nova_raw_keys() != 0); }
     livend_poll(now, open);
     snap_poll(now, open);
     { extern void og_dial_changed(int dm); og_dial_changed(0); }
@@ -1804,3 +1807,19 @@ void feat_tick(u32 now, int open)
         sscan_poll(); ecm_poll(); }
 }
 #include "recipes.inc"
+/* ---------- film name in the JPEG (g9_rating.c g9_meta_*) ---------- */
+int jpg_meta;
+static void m_cp(char *d, const char *s) { int i = 0; while (s && s[i] && i < G9M_NAME - 1) { d[i] = s[i]; i++; } d[i] = 0; }
+int feat_meta_snapshot(g9_meta *m)
+{
+    static const char *const GL[] = {"Off", "Low", "Standard", "High"};
+    p_memset(m, 0, sizeof *m);
+    int f = cfg.look > 0 && cfg.look <= look_count() && !lut_vbase() ? cfg.look : 0, l = cfg.lut > 0 && cfg.lut <= n_luts ? cfg.lut : 0;
+    int g = grain_session ? feat_grain_level() : 0; if (g < 0 || g > 3) g = 0;
+    m->film_on = f > 0; m_cp(m->film, f ? look_get(f)->name : "Camera style"); m->strength = f ? cfg.look_strength : 0;
+    m_cp(m->variant, f && feat_film_is_lut(f) && cfg.film_var > 0 ? feat_film_var_name(f, cfg.film_var) : "");
+    m->lut_on = l > 0; m_cp(m->lut, l ? lut_name[l - 1] : "Off"); m->opacity = l ? ui_lut_strength : 0;
+    m_cp(m->base, !l ? "None" : lut_vbase() ? "V-Log L" : "Camera style");
+    m_cp(m->grain, GL[g]); m->tone_on = (u8)tone_active(); m->mixer_on = (u8)mixer_active();
+    return f > 0 || l > 0 || g > 0 || m->tone_on || m->mixer_on;
+}

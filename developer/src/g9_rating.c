@@ -182,9 +182,10 @@ static int patch_at(const char *path, u32 off, const u8 *src, u32 len)
 {
     int r;
     if (g9r_io_open_rw(path) != 0) return G9R_E_IO;
-    r = g9r_io_seek(off) == 0 ? g9r_io_write(src, len) : -1;
+    if (g9r_io_seek(off) != 0) { g9r_io_close(); return G9R_E_IO; }
+    while (len) { u32 k = len > 2048 ? 2048 : len; r = g9r_io_write(src, k); if (r <= 0 || (u32)r > k) break; src += r; len -= (u32)r; }   /* may take less than asked (fw.c) */
     g9r_io_close();
-    return r == (int)len ? 0 : G9R_E_IO;
+    return len ? G9R_E_IO : 0;
 }
 
 /* build the XMP APP1 segment of exactly total bytes into dst (total >= minimum) */
@@ -200,6 +201,107 @@ static void xmp_build(u8 *dst, u32 total, int stars)
     pad = total - p - slen(PK_TAIL);                                       /* XMP whitespace padding (spec 7.3.2) */
     for (i = 0; i < pad; i++) { dst[p++] = (col == 99 || i == pad - 1) ? '\n' : ' '; col = (col == 99) ? 0 : col + 1; }
     for (i = 0; PK_TAIL[i]; i++) dst[p++] = (u8)PK_TAIL[i];
+}
+
+/* ------------------------------------------------------------------ NOVA preset metadata (custom XMP fields)
+ * Ported from Minh9897/nova@f7f022e (NOVA 1.1.0; original author Minh9897), adapted: a file that already has an XMP segment
+ * is never touched. */
+static const char MX_OPEN[] =
+    "<?xpacket begin='\xEF\xBB\xBF' id='W5M0MpCehiHzreSzNTczkc9d'?>\n"
+    "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"NOVA\">\n"
+    " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
+    "  <rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:nova=\"https://github.com/Minh9897/nova/ns/1.0/\">\n";
+static const char MX_CLOSE[] =
+    "  </rdf:Description>\n"
+    " </rdf:RDF>\n"
+    "</x:xmpmeta>\n";
+static const char MX_TAIL[] = "<?xpacket end='w'?>";
+
+typedef struct { u8 *d; u32 p, cap; int ov; } xbuf;
+static void xb_ch(xbuf *b, char c) { if (b->p < b->cap) b->d[b->p++] = (u8)c; else b->ov = 1; }
+static void xb_s(xbuf *b, const char *s) { while (s && *s) xb_ch(b, *s++); }
+static void xb_u(xbuf *b, int v) { char t[12]; int n = 0; if (v < 0) { xb_ch(b, '-'); v = -v; } do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v); while (n) xb_ch(b, t[--n]); }
+static void xb_e(xbuf *b, const char *s)
+{
+    for (; s && *s; s++) {
+        char c = *s;
+        if (c == '&') xb_s(b, "&amp;");
+        else if (c == '<') xb_s(b, "&lt;");
+        else if (c == '>') xb_s(b, "&gt;");
+        else if (c == '"') xb_s(b, "&quot;");
+        else if (c == '\'') xb_s(b, "&apos;");
+        else if ((u8)c >= 0x20) xb_ch(b, c);
+        else xb_ch(b, ' ');
+    }
+}
+static void xb_tag(xbuf *b, const char *name, const char *val)
+{
+    xb_s(b, "   <nova:"); xb_s(b, name); xb_ch(b, '>'); xb_e(b, val); xb_s(b, "</nova:"); xb_s(b, name); xb_s(b, ">\n");
+}
+static void xb_tag_i(xbuf *b, const char *name, int v)
+{
+    xb_s(b, "   <nova:"); xb_s(b, name); xb_ch(b, '>'); xb_u(b, v); xb_s(b, "</nova:"); xb_s(b, name); xb_s(b, ">\n");
+}
+/* Build a complete APP1 XMP segment (marker + length + identifier + padded packet) into dst[0..total). */
+static int meta_build(u8 *dst, u32 total, const g9_meta *m, int stars)
+{
+    xbuf b; u32 i, pad, L = total - 2, tail = slen(MX_TAIL), start = 4 + XMP_NS_LEN;
+    if (total < start + tail + slen(MX_OPEN) + slen(MX_CLOSE) + 200) return 0;
+    dst[0] = 0xFF; dst[1] = 0xE1; dst[2] = (u8)(L >> 8); dst[3] = (u8)L;
+    for (i = 0; i < XMP_NS_LEN; i++) dst[4 + i] = (u8)XMP_NS[i];             /* includes NUL */
+    b.d = dst; b.p = start; b.cap = total - tail; b.ov = 0;
+    xb_s(&b, MX_OPEN);
+    xb_s(&b, "   <xmp:Rating>"); xb_u(&b, stars); xb_s(&b, "</xmp:Rating>\n");
+    xb_tag(&b, "Software", "NOVA");
+    xb_tag(&b, "Film", m->film);
+    xb_tag(&b, "FilmVariant", m->variant);
+    xb_tag_i(&b, "FilmStrength", m->strength);
+    xb_tag(&b, "LUT", m->lut);
+    xb_tag_i(&b, "LUTOpacity", m->opacity);
+    xb_tag(&b, "LUTBase", m->base);
+    xb_tag(&b, "Grain", m->grain);
+    xb_tag(&b, "Tone", m->tone_on ? "On" : "Off");
+    xb_tag(&b, "ColourMixer", m->mixer_on ? "On" : "Off");
+    xb_tag(&b, "FilmActive", m->film_on ? "On" : "Off");
+    xb_tag(&b, "LUTActive", m->lut_on ? "On" : "Off");
+    xb_s(&b, MX_CLOSE);
+    if (b.ov || b.p > total - tail) return 0;
+    pad = total - tail - b.p;
+    for (i = 0; i < pad; i++) xb_ch(&b, (i % 99 == 98 || i + 1 == pad) ? '\n' : ' ');
+    if (b.ov || b.p != total - tail) return 0;
+    for (i = 0; i < tail; i++) dst[b.p++] = (u8)MX_TAIL[i];
+    return b.p == total;
+}
+
+/* Writes the XMP segment into the unused fill at the end of the Exif segment: the file keeps its length, and picture, Exif,
+ * maker note and thumbnail their bytes. The order makes a power cut harmless: until the last two bytes are written the new
+ * segment is still unreferenced fill. */
+int g9_meta_set(const char *path, const g9_meta *m, u8 *work, u32 worklen)
+{
+    jinfo ji; int n, r;
+    u32 tiff, ext, split, total, i, h;
+    u8 two[2];
+    if (!path || !m || !work || worklen < G9R_WORK_MIN) return G9R_E_ARG;
+    n = read_head(path, work, worklen); if (n < 0) return n;
+    r = jpeg_scan(work, (u32)n, &ji); if (r) return r;
+    if (ji.xmp) return G9R_E_NOSLOT;                                       /* done already, or someone else's */
+    if (!ji.exif) return G9R_E_FORMAT;
+    tiff = ji.exif + 10;
+    r = tiff_extent(work + tiff, ji.exif_end - tiff, &ext); if (r) return r;
+    split = (tiff + ext + 15) & ~15u;
+    if (split < tiff + ext || split + 2 > ji.exif_end || split - ji.exif - 2 < 8) return G9R_E_NOSLOT;
+    for (i = tiff + ext; i < ji.exif_end; i++)
+        if (work[i] != 0xFF && !(i == ji.exif_end - 1 && work[i] == 0xD8)) return G9R_E_NOSLOT;
+    total = ji.exif_end - split;
+    if (total > 0xFFFF + 2 || !meta_build(work + split, total, m, 0)) return G9R_E_NOSLOT;
+    for (h = 0x811c9dc5u, i = 0; i < total; i++) h = (h ^ work[split + i]) * 0x01000193u;
+    if (patch_at(path, split, work + split, total)) return G9R_E_IO;
+    n = read_head(path, work, worklen); if (n < 0 || (u32)n < ji.exif_end) return G9R_E_VERIFY;
+    { u32 g = 0x811c9dc5u; for (i = 0; i < total; i++) g = (g ^ work[split + i]) * 0x01000193u; if (g != h) return G9R_E_VERIFY; }   /* every byte must have arrived */
+    two[0] = (u8)((split - ji.exif - 2) >> 8); two[1] = (u8)(split - ji.exif - 2);
+    if (patch_at(path, ji.exif + 2, two, 2)) return G9R_E_IO;
+    n = read_head(path, work, worklen); if (n < 0) return G9R_E_VERIFY;
+    r = jpeg_scan(work, (u32)n, &ji); return r || !ji.xmp ? G9R_E_VERIFY : 0;
 }
 
 int g9_rating_set(const char *path, int stars, u8 *work, u32 worklen)
@@ -361,9 +463,9 @@ void g9r_io_close(void) { if (g_open) { FS_CLOSE(g_fobj); g_open = 0; } }
  * Recording-mode dump: {490, 183} = P1830490 (CERTAIN value; meaning "last numbered file" LIKELY).
  * Folder suffix "_PANA" @0x00052f20 (%.5s) and prefix @0x00052f28 (%.1s -> 'P'), EEPROM mirror 0x49000+0x9f20/0x9f28. */
 u32 g9r_last_shot_id(void) { return p_peek32(0x03e213e0u); }
-int g9r_current_path(char *dst, u32 cap)
+int g9r_path_for_id(char *dst, u32 cap, u32 id, const char *ext)
 {
-    char suf[6]; u32 id = g9r_last_shot_id(), i; int file = (int)(id & 0xFFFF), folder = (int)(id >> 16);
+    char suf[6]; u32 i; int file = (int)(id & 0xFFFF), folder = (int)(id >> 16);
     for (i = 0; i < 5; i++) {
         u8 c = p_peek8(0x00052f20u + i);
         if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return -1;
@@ -371,9 +473,51 @@ int g9r_current_path(char *dst, u32 cap)
     }
     suf[5] = 0;
     if (p_peek8(0x00052f28u) != 'P') return -1;                            /* builder assumes the 'P' prefix */
-    if (g9_rating_dcf_path(dst, cap, folder, suf, file, "JPG") < 0) return -1;
+    return g9_rating_dcf_path(dst, cap, folder, suf, file, ext);
+}
+int g9r_current_path(char *dst, u32 cap)
+{
+    if (g9r_path_for_id(dst, cap, g9r_last_shot_id(), "JPG") < 0) return -1;
     if (p_fopen(dst) != 0) return -1;                                      /* RAW-only shot: no JPEG to rate */
     p_fclose();
     return 0;
 }
 #endif
+
+/* ------------------------------------------------------------------ which files: polled from NOVA's task
+ * The last-shot number tells of new files; each run of shots with the same look is one queue entry, so a long burst fits.
+ * Written after G9M_SETTLE_MS without a new shot or a pressed button. A number that changes because a card was put in, or
+ * that goes back, is not a shot: nothing is written then. */
+#define G9M_Q 8
+#define G9M_SETTLE_MS 4000u
+typedef struct { u32 first, last; g9_meta m; } mq_ent;
+static mq_ent mq[G9M_Q]; static int mq_n; static u32 m_seen, m_t, m_card, m_card_t; static int m_init;
+int g9_meta_stats[3];                                                       /* written, refused / failed, no JPEG */
+static int meta_eq(const g9_meta *a, const g9_meta *b) { const u8 *p = (const u8 *)a, *q = (const u8 *)b; for (u32 i = 0; i < sizeof *a; i++) if (p[i] != q[i]) return 0; return 1; }
+static void mq_drop(void) { for (int i = 0; i + 1 < mq_n; i++) p_memcpy(&mq[i], &mq[i + 1], sizeof mq[i]); mq_n--; }
+void g9_meta_tick(u32 now, int menu_open, int enabled, u32 card_events, int keys)
+{
+    u32 id = g9r_last_shot_id(); g9_meta m;
+    if (!m_init || card_events != m_card) { m_init = 1; m_card = card_events; m_card_t = now; m_seen = id; mq_n = 0; return; }
+    if (!enabled) { m_seen = id; mq_n = 0; return; }
+    if (id != m_seen) {
+        u32 from = m_seen + 1, dir = id >> 16, old = m_seen; m_seen = id; m_t = now;
+        if (now - m_card_t < 10000u) return;                                /* the camera is still taking stock of a new card */
+        if (id < old || dir < 100 || dir > 999 || !(id & 0xffff)) return;
+        if (dir != old >> 16) from = dir << 16 | 1;                          /* first files of the next folder */
+        if (id - from >= 200) return;                                       /* a jump: numbering changed, not a burst */
+        if (feat_meta_snapshot(&m)) {
+            if (mq_n && mq[mq_n - 1].last + 1 == from && meta_eq(&mq[mq_n - 1].m, &m)) mq[mq_n - 1].last = id;
+            else { if (mq_n >= G9M_Q) mq_drop(); mq[mq_n].first = from; mq[mq_n].last = id; p_memcpy(&mq[mq_n].m, &m, sizeof m); mq_n++; }
+        }
+        return;
+    }
+    if (keys) { m_t = now; return; }
+    if (!mq_n || menu_open || now - m_t < G9M_SETTLE_MS || p_recording() || !p_plain_shooting()) return;
+    { extern int nova_fs_ok(void); char path[128]; u32 wl = 0, one = mq[0].first; u8 *w; int r;
+      if (!nova_fs_ok()) return;
+      if (mq[0].first++ == mq[0].last) { p_memcpy(&m, &mq[0].m, sizeof m); mq_drop(); } else p_memcpy(&m, &mq[0].m, sizeof m);
+      if (g9r_path_for_id(path, sizeof path, one, "JPG") < 0 || p_fopen(path) != 0) { g9_meta_stats[2]++; return; }   /* RAW only, movie, or deleted */
+      p_fclose(); w = (u8 *)p_scratch(&wl); r = w && wl >= G9R_WORK_MIN ? g9_meta_set(path, &m, w, wl) : G9R_E_ARG;
+      g9_meta_stats[r ? 1 : 0]++; }
+}
