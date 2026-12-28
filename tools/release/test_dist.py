@@ -279,6 +279,18 @@ class TestCard(Base):
         self.assertEqual(rc, nc.EXIT_MISMATCH)
         self.assertIn("CHANGED  THEMEDCW.BIN", out)
 
+    def test_settings_file_names(self):
+        for n in ("NOVA.SAV", "nova.sav", "NOVA.RUN", "NOVASND.BIN", "NOVACS01.BIN"):
+            with self.assertRaises(nc.NovaError):
+                nc.check_member_path(n)
+        self.install()
+        (self.card / "NOVA.SAV").write_bytes(b"saved")
+        self.install()
+        saved = [p for p in (self.card / "NOVA-backup").rglob("NOVA.SAV")]
+        self.assertTrue(saved and saved[-1].read_bytes() == b"saved")
+        self.assertEqual(run(nc.main, ["remove", str(self.card), "--keep-settings"])[0], 0)
+        self.assertEqual((self.card / "NOVA.SAV").read_bytes(), b"saved")
+
     def test_remove(self):
         self.install()
         (self.card / "NOVA.CFG").write_bytes(b"settings")

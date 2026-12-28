@@ -410,6 +410,8 @@ when the repository is private**.
 
 - **Film emulation LUTs** (in `NOVALUTS.BIN`): Film-Luts collection (MIT, Yahia 2024), derived from Pat David's film
   HaldCLUTs (CC BY-SA) as distributed with G'MIC / RawTherapee.
+- **Leica looks** (pack records 326 to 329): numbers fitted by Seiry Yu (seiry/nova-zh-cn, `gen/leica.py`) to the sample
+  pictures Leica publishes. The pictures are not included. Leica has not licensed or endorsed these looks.
 - **t3mujinpack** (Kodak Gold 200, Kodak Ultra Max 400, CineStill 800T, CineStill 50D; shelf names Golden 200,
   Max 400, Tungsten 800, Daylight 50; pack records 311, 312, 314, 315): film emulation styles for darktable, MIT
   License, © 2017 João Almeida, https://github.com/t3mujinpack/t3mujinpack (downloaded 2026-11-19). The unmodified

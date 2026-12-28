@@ -5573,6 +5573,7 @@ LEICA = [('Leica Vivid', 'COLOUR', 'Leica Vivid'), ('Leica Natural', 'COLOUR', '
          ('Leica Monochrome', 'B&W', 'Leica Monochrome'), ('Leica Mono HC', 'B&W', 'Leica Mono HC')]
 # Fujifilm X-Trans III simulations already in the pack (Film-Luts) but only reachable as Live LUTs; after LEICA for
 # the same reason. Entry: (name, shelf, NOVALUTS.BIN record name)
+# Ported from seiry/nova-zh-cn@6d91221 (Seiry Yu).
 FUJI = [('Studio Neg', 'COLOUR', 'X-T3 ProNeg Std'), ('Studio Neg Hi', 'COLOUR', 'X-T3 ProNeg Hi')]   # X-T3 Astia: Soft Slide's variant 2
 LUMIX_STYLES = ['Standard', 'Vivid', 'Natural', 'Scenery', 'Portrait', 'Monochrome', 'L.Monochrome', 'Cinelike D', 'Cinelike V',
                 'Like709 BT709', 'HLG BT2100', 'V-709']   # + V-Log L, V-Log L (709 colour) from mklooks.MINE

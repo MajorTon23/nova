@@ -20,7 +20,23 @@ developer/tools/port13/cache/
 
 # firmware workspace (bring your own, never commit): see developer/DEVELOPERS.md
 /decrypted_*/
+# files of the camera's card: never commit a card backup
+NOVA12.BIN
+NOVA13.BIN
+NOVALUTS.BIN
 NOVASND.BIN
+NOVACS[0-9]*.BIN
+GX80LDR*.BIN
+GX8[05]_V*.bin
+GX8[05]_V*.BIN
+NOVA.SAV
+NOVA.CFG
+NOVA.RUN
+SHUTTER.WAV
+*.JPG
+*.RW2
+DCIM/
+.env
 /dumps/
 /firmware/
 /candidates/
@@ -41,6 +57,7 @@ installer/data/nova/*.zip
 installer/data/nova/*.sha256
 *.zip
 *.sha256
+!developer/test/leica/records.sha256
 
 # the native apps (.NET)
 app/bin/

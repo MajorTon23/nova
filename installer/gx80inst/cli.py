@@ -201,7 +201,8 @@ def offer_udev_rule(ui) -> None:
         return
     import shutil
     import subprocess
-    cmd = f"cp '{src}' '{UDEV_RULE_DST}' && udevadm control --reload-rules && udevadm trigger"
+    import shlex
+    cmd = f"cp {shlex.quote(str(src))} {shlex.quote(str(UDEV_RULE_DST))} && udevadm control --reload-rules && udevadm trigger"
     if not shutil.which("pkexec"):
         ui.say("PROBLEM: this system has no pkexec. Run this in a terminal, then start the installer again:\n"
                f"  sudo sh -c \"{cmd}\"")

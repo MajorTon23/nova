@@ -71,7 +71,7 @@ CARD_FILES = [
 
 # Files that NOVA itself creates on the card. They must never be shipped in a release,
 # because unpacking the archive would overwrite the user's settings.
-USER_STATE_RE = re.compile(r"^(NOVA\.CFG|NOVACS\d\d\.BIN)$", re.IGNORECASE)
+USER_STATE_RE = re.compile(r"^(NOVA\.(CFG|SAV|RUN|NEW)|NOVASND\.BIN|NOVACS\d\d\.BIN)$", re.IGNORECASE)
 
 SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"

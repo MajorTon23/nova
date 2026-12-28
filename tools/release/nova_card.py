@@ -43,13 +43,14 @@ README_NAME = "README.txt"
 SUPPORTED_FORMAT = 1
 PAYLOAD = "GX80LDR.BIN"
 SETTINGS = "NOVA.CFG"
+SETTINGS_FILES = ("NOVA.SAV", SETTINGS)          # NOVA.SAV: builds with checksummed settings; NOVA.CFG: older builds
 BACKUP_DIR = "NOVA-backup"
 REMOVED_DIR = "NOVA-removed"
 LUTS_DIR = "LUTS"
 # Names NOVA uses on the card root (besides what a manifest lists).
-KNOWN_NOVA_FILES = [PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", "NOVALUTS.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVALANG.BIN", SETTINGS,
+KNOWN_NOVA_FILES = [PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", "NOVALUTS.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVALANG.BIN", *SETTINGS_FILES,
                     MANIFEST_NAME]
-NOVA_CREATED_RE = re.compile(r"^(NOVA\.CFG|NOVACS\d\d\.BIN)$", re.IGNORECASE)
+NOVA_CREATED_RE = re.compile(r"^(NOVA\.(CFG|SAV|RUN|NEW)|NOVASND\.BIN|NOVACS\d\d\.BIN)$", re.IGNORECASE)
 NAME_83_RE = re.compile(r"^[A-Z0-9_~!#$%&'()@^{}-]{1,8}(\.[A-Z0-9_~!#$%&'()@^{}-]{1,3})?$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -320,7 +321,7 @@ def cmd_install(a) -> int:
     # Payload last, so an interrupted copy never leaves a new payload with old data files.
     plan.sort(key=lambda t: (t[0] == PAYLOAD, t[0]))
 
-    backups = [x for x in (card_path_of(card, n) for n in (PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", SETTINGS, MANIFEST_NAME))
+    backups = [x for x in (card_path_of(card, n) for n in (PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", *SETTINGS_FILES, MANIFEST_NAME))
                if x is not None and x.is_file()]
     need = sum(len(d) for _, _, d in plan) + len(rel.manifest_bytes) + sum(b.stat().st_size for b in backups)
     free = shutil.disk_usage(card).free
@@ -364,9 +365,9 @@ def cmd_install(a) -> int:
 
     for p in skipped:
         say(f"  kept your existing {p}")
-    cfg = card_path_of(card, SETTINGS)
+    cfg = next((q for q in (card_path_of(card, n) for n in SETTINGS_FILES) if q is not None and q.is_file()), None)
     say(f"Read back and verified {len(written) + 1} files on the card.")
-    say(f"Settings: {'your NOVA.CFG was kept' if cfg else 'NOVA.CFG will be created by the camera on first use'}.")
+    say(f"Settings: {'your ' + cfg.name + ' was kept' if cfg else 'NOVA.SAV will be created by the camera on first use'}.")
     say(f"NOVA {rel.version} is installed. Eject the card safely before removing it.")
     return EXIT_OK
 
@@ -419,8 +420,8 @@ def cmd_status(a) -> int:
             say("All NOVA files match the installed release.")
         else:
             say("Some NOVA files are missing or changed - run install again.")
-    cfg = card_path_of(card, SETTINGS)
-    say(f"Settings file NOVA.CFG: {'present' if cfg else 'not yet created'}")
+    cfg = next((q for q in (card_path_of(card, n) for n in SETTINGS_FILES) if q is not None and q.is_file()), None)
+    say(f"Settings file (NOVA.SAV or NOVA.CFG): {'present' if cfg else 'not yet created'}")
     luts = card_path_of(card, LUTS_DIR)
     if luts and luts.is_dir():
         n = sum(1 for e in os.scandir(luts) if e.is_file() and e.name.upper().endswith(".CUB"))
@@ -443,14 +444,14 @@ def cmd_remove(a) -> int:
     if m:
         names |= {f["path"] for f in m["files"] if "/" not in f["path"]}  # never the user's LUTS folder
     if a.keep_settings:
-        names.discard(SETTINGS)
+        names -= set(SETTINGS_FILES)
     found = []
     for n in sorted(names):
         p = card_path_of(card, n)
         if p is not None and p.is_file():
             found.append(p)
     for e in sorted(os.scandir(card), key=lambda e: e.name):
-        if e.is_file() and NOVA_CREATED_RE.match(e.name) and e.name.upper() != SETTINGS:
+        if e.is_file() and NOVA_CREATED_RE.match(e.name) and e.name.upper() not in SETTINGS_FILES:
             found.append(card / e.name)
     if not found:
         say("No NOVA files found on this card; nothing to do.")
@@ -488,7 +489,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("remove", help="move NOVA's files to NOVA-removed/ on the card")
     s.add_argument("card", type=Path)
     s.add_argument("--force", action="store_true", help="act even if the folder has no DCIM folder")
-    s.add_argument("--keep-settings", action="store_true", help="leave NOVA.CFG on the card")
+    s.add_argument("--keep-settings", action="store_true", help="leave NOVA.SAV and NOVA.CFG on the card")
     s.set_defaults(fn=cmd_remove)
     a = ap.parse_args(argv)
     try:
