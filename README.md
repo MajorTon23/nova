@@ -362,7 +362,8 @@ the original author.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
     `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`,
     choice of the screen NOVA opens at `0bd916d`,
-    start-up no longer skipped after one short start `9598ca1`, and the adaptations and tests of the items above.
+    start-up no longer skipped after one short start `9598ca1`,
+    security review `5383003`, `1eeeada`, `9d26e0f`, `f92db04` ([report](docs/majorton23/security-review.md)), and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
 
