@@ -27,7 +27,7 @@ void pages_init(void);
 #define KEY_SITE 0x1651da
 #define FW_REDRAW 0x002bd114u                  /* night 4: UI redraw request (menu handler tail), used at the hand-back */
 #define KEY_SCAN 0x164f82
-typedef struct { u32 magic, version, task_id, loops, frames, keys_seen, hook_ok, heartbeat, open, last_draw_ms, last_present_ms, err, raw_keys, scans, t_draw, t_present, t_flush, bands_sent, front, raw_keys_boot, card_reads, bands_kept; } nova_state;
+typedef struct { u32 magic, version, task_id, loops, frames, keys_seen, hook_ok, heartbeat, open, last_draw_ms, last_present_ms, err, raw_keys, scans, t_draw, t_present, t_flush, bands_sent, front, raw_keys_boot, card_reads, bands_kept, again; } nova_state;   /* again: the card was mounted again while NOVA runs, say "NOVA ready" once more */
 #define S nova_S                           /* one unambiguous symbol name for the PC tools */
 static nova_state S;                       /* also read by the PC tools through the symbol file */
 nova_state *const nova_state_ptr = &S;
@@ -598,6 +598,7 @@ static void nova_bringup(int first)
 {
     nova_boot.stage = NB_INIT; nova_boot.t_init = sys_ticks(); boot_led(NB_INIT);
     if (first) { g_init(band); g_band(band, 0, BAND_H); feat_init(); pages_init(); }
+    if (!first) hud_recheck();                                           /* before anything draws: locks and times of the run before */
     boot_progress(1); boot_pump();                                       /* the start-up chip appears (settings are known now) */
     q_head = q_tail = 0; S.open = 0; S.heartbeat = 0; menu_close();
     nova_block_flip = 0; inject_mask = 0; wait_release = 0; hold_scans = 0; hold_key = 0; replay_scans = 0; combo_fired = 0;   /* nothing stale after a warm restart */
@@ -648,6 +649,7 @@ static void nova_task(u32 exinf)
             (hud_get_stats()->presents != up_p0 || now - up_t0 >= UP_SETTLE_MAX_MS) && now - up_try >= up_gap) { up_try = now; if (boot_mark_ready(boot_before)) up_marked = 1; else if (nova_fs_ok() && up_gap < 30000) up_gap *= 2; }   /* again until it is on the card (a movie started right away closes it) */
         if (nova_boot.stage == NB_RUNNING && now - nova_boot.t_running >= READY_CONFIRM_MS) {   /* stage READY (diagnostics) 10 s after RUNNING */
             nova_boot.stage = NB_READY; nova_boot.t_ready = now; boot_led(NB_READY); }
+        if (*(volatile u32 *)&S.again) { S.again = 0; if (!menu_is_open()) boot_led(NB_RUNNING); }
         boot_led_tick(now);
         int had_input = 0, nk = 0;
         while (q_tail != q_head) {
@@ -748,7 +750,7 @@ __attribute__((section(".text.entry"))) int nova_entry(void *arg)
 {
     (void)arg;
     int fresh = nova_loadmark == 0x44414f4cu; nova_loadmark = 0;
-    if (task_alive()) return 1;                                         /* card re-inserted: the loader copied the file again;
+    if (task_alive()) { *(volatile u32 *)&S.again = 1; return 1; }   /* card re-inserted: the loader copied the file again;
                                                                            live .data / BSS sit outside the file image (nova.ld) */
     if ((*(volatile u32 *)0x01fc88bc) & K_DISP) return -100;            /* safe start: hold DISP. while the card mounts (also checked
                                                                            later, while NOVA waits for the camera: see nova_task) */

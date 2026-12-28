@@ -88,8 +88,10 @@ void hud_image_rect(int *x0, int *y0, int *x1, int *y1);
 int  hud_add_hline(int id, int x0, int x1, int y, int thick, int seg, u32 *sprite);
 enum { HUD_HIDE_NONE = 0, HUD_HIDE_APP, HUD_HIDE_SCREEN, HUD_HIDE_MESSAGE, HUD_HIDE_TV, HUD_HIDE_HELD, HUD_HIDE_OFF, HUD_HIDE_NOSURF, HUD_HIDE_MENU };
 
+#define HUD_E_LATER -20                    /* the screen surface is not there yet: ask again */
 int  hud_install(void);                   /* verify firmware, install the display funnel (disp.c); 1 = installed, <0 = refused */
 void hud_remove(void);                    /* erase our pixels (both buffers), restore the firmware */
+int  hud_showing(const hud_elem *e);        /* 1 = e's pixels are in the displayed buffer now */
 int  hud_installed(void);
 void hud_recheck(void);                   /* warm restart: site holds the original bytes again -> not installed */
 /* night 4: the NOVA menu no longer goes through the HUD (hold / gate / menu-frame copy are gone): it owns the screen

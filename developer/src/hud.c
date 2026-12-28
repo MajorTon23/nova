@@ -424,6 +424,11 @@ void hud_show_sync(hud_elem *e, int on)  /* like hud_show, but when it returns t
     if (!e) return;
     u32 irq; hud_lock(&irq); e->want = on ? 1 : 0; e->dirty = 1; hud_unlock(irq);
 }
+int hud_showing(const hud_elem *e)
+{
+    u32 fb = osd_front(); if (!e || !installed || !fb || !e->want || !e->placed || hidden_reason_now()) return 0;
+    int b = bufidx(fb); return e->bw[b] && !e->bunk[b] && e->bx[b] == e->x && e->by[b] == e->y;
+}
 int hud_installed(void) { return installed; }
 /* after a warm restart the firmware image may hold the original bytes again although our state says 'installed'
  * (integration): forget the install then, so the next hud_install() patches again; element registrations are kept */
@@ -433,7 +438,8 @@ void hud_recheck(void)
     disp_recheck();
     if (disp_installed()) return;                                        /* still patched (by us): fine */
     installed = 0;
-    for (int i = 0; i < n_elem; i++) { E[i].bw[0] = E[i].bw[1] = 0; E[i].bunk[0] = E[i].bunk[1] = 0; }
+    for (int i = 0; i < n_elem; i++) { E[i].bw[0] = E[i].bw[1] = 0; E[i].bunk[0] = E[i].bunk[1] = 0; E[i].yield_until = p_ticks(); }
+    hook_busy = 0; gui_got = 0; lock_rel();                              /* switched off in the middle of a swap: nobody is left to give these back */
 }
 
 void hud_tick(u32 now)
@@ -467,9 +473,9 @@ void hud_tick(u32 now)
 int hud_install(void)
 {
     if (installed) return 1;
-    if (!surf_rec()) return -4;
+    if (!surf_rec()) return HUD_E_LATER;
     int r = disp_install();                                              /* the swap funnel carries the composition */
-    if (r < 0) return r;
+    if (r < 0) return r == -6 ? HUD_E_LATER : r;
     installed = 1; DMB();
     return 1;
 }

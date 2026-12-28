@@ -108,7 +108,7 @@ int ovl_ready(void) { return ready; }
 int ovl_init(void)
 {
     if (refused) return 0;
-    if (!hud_installed()) { int r = hud_install(); if (r < 0) { refused = r; return 0; } ovl_counts[0]++; }
+    if (!hud_installed()) { int r = hud_install(); if (r < 0) { if (r != HUD_E_LATER) refused = r; return 0; } ovl_counts[0]++; }
     if (!ready) { setup(); ready = 1; }
     return 1;
 }
@@ -150,10 +150,13 @@ void ovl_tick(u32 now)
     int same = k == chip_kind; for (int i = 0; same && (t[i] || chip_txt[i]); i++) if (t[i] != chip_txt[i]) same = 0;
     if (!same) { for (int i = 0; i < 80; i++) { chip_txt[i] = t[i]; if (!t[i]) break; } chip_kind = k; hud_invalidate(e_chip); }
     { int boot = (k & 0xff) == 5 || (k & 0xff) == 6;
+      static u32 since; static int other;                                /* "ready" cannot get its place (camera icons there): try a free one, then the first again */
+      if ((k & 0xff) != 6) { since = now; other = 0; } else if (hud_showing(e_chip)) since = now; else if (now - since >= 700) { since = now; other ^= 1; }
+      if (boot && other) boot = 2;
       if (boot != chip_fixed) { u32 irq; hud_lock(&irq);
-          if (boot) { e_chip->slot = HUD_SLOT_FIXED; hud_place(e_chip, CHIP_BOOT_X, CHIP_BOOT_Y); }
+          if (boot == 1) { e_chip->slot = HUD_SLOT_FIXED; hud_place(e_chip, CHIP_BOOT_X, CHIP_BOOT_Y); }
           else { e_chip->slot = HUD_SLOT_CHIP; e_chip->placed = 0; }
-          hud_unlock(irq); chip_fixed = boot; if (!boot) hud_layout(); } }
+          hud_unlock(irq); chip_fixed = boot; if (boot != 1) hud_layout(); } }
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
     /* recording frame */
     int rf = cfg.rec_frame2 && p_recording();
@@ -161,6 +164,7 @@ void ovl_tick(u32 now)
     /* frame guides, darkening outside them, safe area */
     guides_update(); dim_update(); safe_update();
     hud_tick(now);
+    { extern void feat_boot_chip_seen(u32, int); feat_boot_chip_seen(now, (k & 0xff) == 6 && hud_showing(e_chip)); }
 }
 /* menu opens / closes (fw.c): elements hidden by the HUD's menu-frame mode; the band goes back to the menu */
 void ovl_menu(int open)

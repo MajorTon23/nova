@@ -1164,7 +1164,7 @@ void feat_apply_native(void)
  * into the current target (g_target on the element's sprite), in LOCAL coordinates (0,0 = top left of the sprite);
  * ovl.c converts the result to the OSD word format. Also used by host/sim.c for previews. */
 static char note_txt[80]; static u32 note_until, note_wait;   /* note_wait: set while the start-up chip had the slot, shown for this long after it */
-static int bc_state, bc_steps; static u32 bc_t0;          /* start-up chip: 0 none, 1 progress, 2 ready (+ fade) */
+static int bc_state, bc_steps;                             /* start-up chip: 0 none, 1 progress, 2 ready (+ fade) */
 void feat_note(const char *m, u32 ms)
 {
     int i = 0; while (m[i] && i < 78) { note_txt[i] = m[i]; i++; } note_txt[i] = 0;
@@ -1181,10 +1181,20 @@ void feat_note(const char *m, u32 ms)
 #define BC_FADE_MS 500
 /* b19: on the camera the HUD composes nothing until its hook is live (bring-up, ~5 s after power-on), and the b18 chip
  * window (600..3700 ms after INIT) was over before the first composed frame. The chip now waits for the compositor:
- * "starting" only while presents are being composed; "ready" timed from the first composed present after RUNNING
- * (at most BC_WAIT_MS of waiting: a HUD that never composes, e.g. a start in playback, shows no chip at all). */
-#define BC_WAIT_MS 3000
-static u32 bc_p0, bc_run;
+ * "starting" only while presents are being composed.
+ * majorton23.21: "ready" waited for a present of the firmware, at most 3 s. After the power switch alone the camera often
+ * draws its icons before NOVA is up and then nothing changes for a while: no present, no message. NOVA writes into the
+ * displayed buffer itself, so it now asks for the message at once and counts only the time it really is on the screen
+ * (ovl.c reports it): a camera message, playback or an icon in the way delays it instead of using it up. */
+#define BC_WAIT_MS 20000                                   /* never got a free screen: leave it */
+static u32 bc_p0, bc_run, bc_seen, bc_last;
+void feat_boot_chip_seen(u32 now, int on)                  /* every HUD tick: 1 = "NOVA ready" is on the screen now */
+{
+    if (bc_state != 2) return;
+    if (on && bc_last && now - bc_last < 500) bc_seen += now - bc_last;
+    bc_last = on ? now ? now : 1 : 0;
+}
+static void chip_menu_open(int open) { if (open && bc_state == 2) bc_state = 0; }   /* NOVA's menu is open: no need to say that it is ready */
 static int bc_hud_live(void) { return hud_installed() && hud_get_stats()->presents != bc_p0; }
 static int led_on, led_prev = -1, led_phase; static u32 led_t0, led_until;
 volatile u32 led_log[4];                                   /* calls, last state, restores, (emu) */
@@ -1202,9 +1212,9 @@ static int ind_screen(void) { return cfg.splash >= 2; }
 void boot_led(int stage)
 {
     u32 now = p_ticks();
-    if (stage == NB_INIT) { bc_state = 1; bc_steps = 0; bc_t0 = now; bc_p0 = hud_get_stats()->presents; return; }        /* settings are not loaded yet: the mode is decided at the first step */
+    if (stage == NB_INIT) { bc_state = 1; bc_steps = 0; bc_p0 = hud_get_stats()->presents; return; }        /* settings are not loaded yet: the mode is decided at the first step */
     if (stage == NB_RUNNING) {
-        bc_steps = 3; bc_state = 2; bc_t0 = 0; bc_run = now;
+        bc_steps = 3; bc_state = 2; bc_seen = bc_last = 0; bc_run = now;
         if (ind_led()) { led_set(1); led_phase = 3; led_t0 = now; }   /* b18: 3 blinks + 0.8 s on, timed from NOVA's main loop */
         return;
     }
@@ -1233,12 +1243,8 @@ int feat_boot_chip(int *kind, int *alpha)                  /* 0 = nothing; kind 
     if (!bc_state || !ind_screen()) return 0;
     u32 now = p_ticks();
     if (bc_state == 1) { if (!bc_hud_live()) return 0; *kind = 5; *alpha = (int)((now / 120) % 6); return 1; }
-    if (!bc_t0) {                                          /* ready: wait for a composing HUD, at most BC_WAIT_MS */
-        if (bc_hud_live()) bc_t0 = now ? now : 1;
-        else { if (now - bc_run >= BC_WAIT_MS) bc_state = 0; return 0; }
-    }
-    u32 el = now - bc_t0;
-    if (el >= BC_READY_MS + BC_FADE_MS) { bc_state = 0; return 0; }
+    u32 el = bc_seen;
+    if (el >= BC_READY_MS + BC_FADE_MS || now - bc_run >= BC_WAIT_MS) { bc_state = 0; return 0; }
     *kind = 6; *alpha = el <= BC_READY_MS ? 255 : 255 - (int)((el - BC_READY_MS) * 255 / BC_FADE_MS);
     *alpha &= ~15; return 1;                               /* 16 fade steps: each one redraws the chip once */
 }
@@ -1793,6 +1799,7 @@ int feat_needs_fast_poll(void)
 }
 void feat_tick(u32 now, int open)
 {
+    chip_menu_open(open);
     g9p_tick(now, open);   /* G9P */
     if (menu_is_open()) open = 1;                        /* the Recipe picker Fn may just have opened the menu */
     feat_recipe_tick(now, open);
