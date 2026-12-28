@@ -209,7 +209,7 @@ static int find_rate_byte(u32 *val)
     end = pos + be32(h); pos += 8;
     for (int depth = 0; pos + 8 <= end; ) {
         if (rd_at(pos, h, 8)) return -1;
-        u32 sz = be32(h); if (sz < 8) return -1;
+        u32 sz = be32(h); if (sz < 8 || sz > ~0u - pos) return -1;       /* a size past 4 GiB would send the walk back: endless loop */
         if (h[4] == 'u' && h[5] == 'd' && h[6] == 't' && h[7] == 'a' && depth == 0) { end = pos + sz; pos += 8; depth = 1; continue; }
         if (h[4] == 'P' && h[5] == 'A' && h[6] == 'N' && h[7] == 'A' && depth == 1) {
             u8 *b = (u8 *)nova_scratch; u32 n = sz - 8 < 512 ? sz - 8 : 512;
@@ -262,19 +262,19 @@ static int fix_fhd(void)
     moov = ft; if (box_at(moov, &msz, t) || t[0] != 'm' || t[1] != 'o' || t[2] != 'o' || t[3] != 'v') goto out;
     M_end = moov + msz;
     for (u32 tr = moov + 8; tr + 8 <= M_end; ) {                 /* each trak */
-        u32 tsz; if (box_at(tr, &tsz, t) || tsz < 8) break;
+        u32 tsz; if (box_at(tr, &tsz, t) || tsz < 8 || tsz > ~0u - tr) break;
         if (t[0] == 't' && t[1] == 'r' && t[2] == 'a' && t[3] == 'k') {
             u32 lv[3] = {0, 0, 0}, lvsz[3] = {0, 0, 0}, p = tr + 8, e = tr + tsz; int depth = 0;
             static const char *const NAME[3] = { "mdia", "minf", "stbl" };
             while (depth < 3 && p + 8 <= e) {                      /* trak -> mdia -> minf -> stbl */
-                u32 bs; if (box_at(p, &bs, t) || bs < 8) break;
+                u32 bs; if (box_at(p, &bs, t) || bs < 8 || bs > ~0u - p) break;
                 if (t[0] == (u8)NAME[depth][0] && t[1] == (u8)NAME[depth][1] && t[2] == (u8)NAME[depth][2] && t[3] == (u8)NAME[depth][3]) { lv[depth] = p; lvsz[depth] = bs; e = p + bs; p += 8; depth++; }
                 else p += bs;
             }
             if (depth == 3) {                                      /* walk the stbl children */
                 u32 q = lv[2] + 8, se = lv[2] + lvsz[2], last_free = 0;
                 while (q + 8 <= se + 64) {
-                    u32 bs; if (box_at(q, &bs, t)) break;
+                    u32 bs; if (box_at(q, &bs, t) || bs > ~0u - q) break;
                     if (is_type(t) && bs >= 8) { if (t[0] == 'f' && t[1] == 'r' && t[2] == 'e' && t[3] == 'e') last_free = q; else last_free = 0;
                         if (q + bs == se) break; q += bs; continue; }
                     /* not a box: the defect only if it directly follows a 'free' box; find the next real box */
@@ -285,7 +285,7 @@ static int fix_fhd(void)
                     if (!n) { rc = 0; goto next; }
                     /* the children must now end exactly at the declared stbl end + n, and moov at M_end + n */
                     u32 r = q + n, bsz;
-                    while (r < se + n) { if (box_at(r, &bsz, t) || !is_type(t) || bsz < 8) break; r += bsz; }
+                    while (r < se + n) { if (box_at(r, &bsz, t) || !is_type(t) || bsz < 8 || bsz > ~0u - r) break; r += bsz; }
                     if (r != se + n) { rc = 0; goto next; }
                     { u8 t3[4]; u32 b3; if (box_at(M_end + n, &b3, t3) || !is_type(t3)) { rc = 0; goto next; } }
                     /* b33: the muxer's own box sizes AND the offset table in the PANA box (absolute offsets of the
@@ -300,7 +300,7 @@ static int fix_fhd(void)
                     p_fclose();
                     if (g9r_io_open_rw(c24_fix_path) != 0) return -5;
                     int ok = g9r_io_seek(q) == 0;
-                    for (u32 o = 0; ok && o < L; ) { u32 c = L - o > 0x8000u ? 0x8000u : L - o; ok = g9r_io_write(w + o, c) == (int)c; o += c; }
+                    for (u32 o = 0; ok && o < L; ) { u32 c = L - o > 2048u ? 2048u : L - o; int k = g9r_io_write(w + o, c); ok = k > 0 && (u32)k <= c; if (ok) o += (u32)k; }   /* fs_write may take less than asked */
                     { u32 v = tsz2 + n; u8 b[8] = { (u8)(v >> 24), (u8)(v >> 16), (u8)(v >> 8), (u8)v, 'f', 'r', 'e', 'e' };
                       ok = ok && g9r_io_seek(M_end) == 0 && g9r_io_write(b, 8) == 8; }
                     g9r_io_close();

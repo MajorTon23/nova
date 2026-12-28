@@ -6,6 +6,7 @@
 #include "g9_rating.h"
 static u8 *F; static long flen, fpos, wpos; static long budget = -1; static int short_w = 700, opens, exists = 1; static char last_path[128];
 int p_fopen(const char *p) { opens++; strcpy(last_path, p); fpos = 0; return exists ? 0 : -1; } void p_fclose(void) {}
+static int growing, gsz = 1000; int p_fsize(void) { if (growing) gsz += 4096; return gsz; }
 int p_fread(void *d, u32 n) { long k = flen - fpos; if (k > (long)n) k = n; if (k > 5000) k = 5000; if (k <= 0) return 0; memcpy(d, F + fpos, k); fpos += k; return (int)k; }
 int p_file_write(const char *p, const void *s, u32 n) { return -1; }
 int g9r_io_open_rw(const char *p) { return 0; } int g9r_io_seek(u32 o) { wpos = o; return 0; } void g9r_io_close(void) {}
@@ -45,12 +46,16 @@ int main(int argc, char **argv)
     /* the queue */
     opens = 0; F = malloc(n); flen = n; memcpy(F, b, n); shot = 100 << 16 | 40; t(12000, 1, 0, 0, 0); ck(!W() && !opens, "nothing at start-up"); opens = 0;
     #define FRESH() memcpy(F, b, n)
-    shot++; t(3000, 1, 0, 0, 0); ck(!W(), "waits"); t(3000, 1, 0, 1, 0); t(3900, 1, 0, 0, 0); ck(!W(), "a pressed button starts the wait again"); t(400, 1, 0, 0, 0); ck(W() == 1 && has("Film 1<"), "then writes"); ck(!strcmp(last_path, "A:\\DCIM\\100_PANA\\P1000041.JPG"), "the right file"); t(9000, 1, 0, 0, 0); ck(W() == 1 && g9_meta_stats[1] == 0, "once");
-    FRESH(); shot++; t(100, 1, 0, 0, 0); filmno = 2; t(6000, 1, 0, 0, 0); ck(W() == 2 && has("Film 1<"), "the film at the time of the shot"); 
+    shot++; t(3000, 1, 0, 0, 0); ck(!W(), "waits"); t(3000, 1, 0, 1, 0); t(3900, 1, 0, 0, 0); ck(!W(), "a pressed button starts the wait again"); t(1900, 1, 0, 0, 0); ck(!W(), "the size is watched for 2 s"); t(400, 1, 0, 0, 0); ck(W() == 1 && has("Film 1<"), "then writes"); ck(!strcmp(last_path, "A:\\DCIM\\100_PANA\\P1000041.JPG"), "the right file"); t(9000, 1, 0, 0, 0); ck(W() == 1 && g9_meta_stats[1] == 0, "once");
+    FRESH(); shot++; t(100, 1, 0, 0, 0); filmno = 2; t(8000, 1, 0, 0, 0); ck(W() == 2 && has("Film 1<"), "the film at the time of the shot"); 
     int o0 = opens; exists = 0; for (int i = 0; i < 60; i++) { shot++; t(100, 1, 0, 0, 0); } int s2 = g9_meta_stats[2]; t(8000, 1, 0, 0, 0); ck(g9_meta_stats[2] - s2 == 60, "a burst of 60: every file looked at"); exists = 1;
-    int w = W(); opens = 0; shot++; t(100, 1, 0, 0, 0); t(9000, 1, 0, 0, 1); ck(W() == w, "not while a menu is open"); recd = 1; t(6000, 1, 0, 0, 0); ck(W() == w, "not while recording"); recd = 0; FRESH(); t(6000, 1, 0, 0, 0); ck(W() == w + 1, "afterwards");
-    FRESH(); w = W(); shot = 103 << 16 | 900; t(9000, 1, 1, 0, 0); ck(W() == w, "another card: nothing"); shot = 103 << 16 | 950; t(9000, 1, 1, 0, 0); ck(W() == w, "its numbering settles: nothing"); t(5000, 1, 1, 0, 0); shot++; t(6000, 1, 1, 0, 0); ck(W() == w + 1, "a shot on it: written");
+    int w = W(); opens = 0; shot++; t(100, 1, 0, 0, 0); t(9000, 1, 0, 0, 1); ck(W() == w, "not while a menu is open"); recd = 1; t(8000, 1, 0, 0, 0); ck(W() == w, "not while recording"); recd = 0; FRESH(); t(8000, 1, 0, 0, 0); ck(W() == w + 1, "afterwards");
+    FRESH(); w = W(); shot = 103 << 16 | 900; t(9000, 1, 1, 0, 0); ck(W() == w, "another card: nothing"); shot = 103 << 16 | 950; t(9000, 1, 1, 0, 0); ck(W() == w, "its numbering settles: nothing"); t(5000, 1, 1, 0, 0); shot++; t(8000, 1, 1, 0, 0); ck(W() == w + 1, "a shot on it: written");
     FRESH(); w = W(); shot -= 5; t(9000, 1, 1, 0, 0); shot += 900; t(9000, 1, 1, 0, 0); ck(W() == w, "numbers going back or jumping: nothing"); shot = 104 << 16 | 1; t(9000, 1, 1, 0, 0); ck(W() == w + 1 && !strcmp(last_path, "A:\\DCIM\\104_PANA\\P1040001.JPG"), "next folder");
     FRESH(); w = W(); opens = 0; shot++; t(9000, 0, 1, 0, 0); t(9000, 1, 1, 0, 0); ck(W() == w && !opens, "switched off: no file is opened"); filmno = 0; shot++; t(9000, 1, 1, 0, 0); ck(W() == w && !opens, "no look in use: nothing");
+    FRESH(); filmno = 3; w = W(); growing = 1; shot++; t(30000, 1, 1, 0, 0); ck(W() == w, "a JPEG that still grows is left alone"); growing = 0; t(5000, 1, 1, 0, 0); ck(W() == w + 1, "written once it is complete");
+    FRESH(); w = W(); shot++; t(1000, 1, 1, 0, 0); shot -= 9; t(12000, 1, 1, 0, 0); ck(W() == w, "numbers go back: queued shots are dropped");
+    { g9_meta m; memset(&m, 0, sizeof m); m.film_on = 1; for (int i = 0; i < 23; i++) m.film[i] = (char)(i < 12 ? 0x80 + i * 9 : i - 11); FRESH(); ck(!g9_meta_set("x", &m, (u8 *)wk, sizeof wk), "odd name written");
+      jinfo q; jpeg_scan(F, n, &q); int bad = 0; for (u32 i = q.xmp + 4 + 29 + 60; i < q.xmp_end - 1; i++) bad |= F[i] >= 0x7f || (F[i] < 0x20 && F[i] != 10); ck(!bad && has("<nova:Film>???????????????????????<"), "only plain ASCII after the packet header"); }
     printf("test_meta: %d real files, %d checks, %d failed\n", files, checks, fails); return fails != 0;
 }

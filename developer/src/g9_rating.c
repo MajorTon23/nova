@@ -42,7 +42,7 @@ static const char PK_TAIL[] = "<?xpacket end='w'?>";
 typedef struct {
     u32 exif, exif_end;     /* APP1 "Exif\0\0": marker offset, end (offset of next marker) */
     u32 xmp, xmp_end;       /* APP1 XMP, 0 if none */
-    u32 sos;                /* offset of the SOS marker */
+    u32 sos, segs;                /* offset of the SOS marker */
 } jinfo;
 
 static int jpeg_scan(const u8 *b, u32 n, jinfo *ji)
@@ -50,13 +50,14 @@ static int jpeg_scan(const u8 *b, u32 n, jinfo *ji)
     u32 pos = 2, seg;
     ji->exif = ji->exif_end = ji->xmp = ji->xmp_end = ji->sos = 0;
     if (n < 4 || b[0] != 0xFF || b[1] != 0xD8) return G9R_E_FORMAT;
+    ji->segs = 0;
     for (seg = 0; seg < 64; seg++) {
         u32 m, L, end;
         if (pos + 4 > n) return G9R_E_WORK;
         if (b[pos] != 0xFF) return G9R_E_FORMAT;
         m = b[pos + 1];
         if (m == 0xFF) { pos++; continue; }                       /* fill byte */
-        if (m == 0xDA) { ji->sos = pos; break; }
+        if (m == 0xDA) { ji->sos = pos; ji->segs = seg; break; }
         if (m == 0x01 || (m >= 0xD0 && m <= 0xD7)) { pos += 2; continue; }
         if (m == 0xD8 || m == 0xD9) return G9R_E_FORMAT;
         L = be16(b + pos + 2);
@@ -230,8 +231,8 @@ static void xb_e(xbuf *b, const char *s)
         else if (c == '>') xb_s(b, "&gt;");
         else if (c == '"') xb_s(b, "&quot;");
         else if (c == '\'') xb_s(b, "&apos;");
-        else if ((u8)c >= 0x20) xb_ch(b, c);
-        else xb_ch(b, ' ');
+        else if ((u8)c >= 0x20 && (u8)c < 0x7f) xb_ch(b, c);
+        else xb_ch(b, '?');                                                /* names come from files on the card: XMP must stay valid UTF-8 */
     }
 }
 static void xb_tag(xbuf *b, const char *name, const char *val)
@@ -285,7 +286,7 @@ int g9_meta_set(const char *path, const g9_meta *m, u8 *work, u32 worklen)
     n = read_head(path, work, worklen); if (n < 0) return n;
     r = jpeg_scan(work, (u32)n, &ji); if (r) return r;
     if (ji.xmp) return G9R_E_NOSLOT;                                       /* done already, or someone else's */
-    if (!ji.exif) return G9R_E_FORMAT;
+    if (!ji.exif || ji.segs > 62) return G9R_E_FORMAT;                      /* one more segment must still fit the scan */
     tiff = ji.exif + 10;
     r = tiff_extent(work + tiff, ji.exif_end - tiff, &ext); if (r) return r;
     split = (tiff + ext + 15) & ~15u;
@@ -492,6 +493,8 @@ int g9r_current_path(char *dst, u32 cap)
 #define G9M_SETTLE_MS 4000u
 typedef struct { u32 first, last; g9_meta m; } mq_ent;
 static mq_ent mq[G9M_Q]; static int mq_n; static u32 m_seen, m_t, m_card, m_card_t; static int m_init;
+static u32 m_chk_t; static int m_chk_sz, m_still;                           /* the newest JPEG has kept its size for G9M_STILL_MS: the camera is done writing */
+#define G9M_STILL_MS 2000u
 int g9_meta_stats[3];                                                       /* written, refused / failed, no JPEG */
 static int meta_eq(const g9_meta *a, const g9_meta *b) { const u8 *p = (const u8 *)a, *q = (const u8 *)b; for (u32 i = 0; i < sizeof *a; i++) if (p[i] != q[i]) return 0; return 1; }
 static void mq_drop(void) { for (int i = 0; i + 1 < mq_n; i++) p_memcpy(&mq[i], &mq[i + 1], sizeof mq[i]); mq_n--; }
@@ -501,8 +504,9 @@ void g9_meta_tick(u32 now, int menu_open, int enabled, u32 card_events, int keys
     if (!m_init || card_events != m_card) { m_init = 1; m_card = card_events; m_card_t = now; m_seen = id; mq_n = 0; return; }
     if (!enabled) { m_seen = id; mq_n = 0; return; }
     if (id != m_seen) {
-        u32 from = m_seen + 1, dir = id >> 16, old = m_seen; m_seen = id; m_t = now;
+        u32 from = m_seen + 1, dir = id >> 16, old = m_seen; m_seen = id; m_t = now; m_still = 0; m_chk_t = 0;
         if (now - m_card_t < 10000u) return;                                /* the camera is still taking stock of a new card */
+        if (id < old) mq_n = 0;                                             /* numbers start again: a queued one may name another photo */
         if (id < old || dir < 100 || dir > 999 || !(id & 0xffff)) return;
         if (dir != old >> 16) from = dir << 16 | 1;                          /* first files of the next folder */
         if (id - from >= 200) return;                                       /* a jump: numbering changed, not a burst */
@@ -516,6 +520,13 @@ void g9_meta_tick(u32 now, int menu_open, int enabled, u32 card_events, int keys
     if (!mq_n || menu_open || now - m_t < G9M_SETTLE_MS || p_recording() || !p_plain_shooting()) return;
     { extern int nova_fs_ok(void); char path[128]; u32 wl = 0, one = mq[0].first; u8 *w; int r;
       if (!nova_fs_ok()) return;
+      if (!m_still) {
+          int sz = -2;
+          if (m_chk_t && now - m_chk_t < G9M_STILL_MS) return;
+          if (g9r_path_for_id(path, sizeof path, m_seen, "JPG") >= 0 && p_fopen(path) == 0) { sz = p_fsize(); p_fclose(); }
+          m_still = m_chk_t && sz && sz == m_chk_sz; m_chk_sz = sz; m_chk_t = now ? now : 1;
+          return;
+      }
       if (mq[0].first++ == mq[0].last) { p_memcpy(&m, &mq[0].m, sizeof m); mq_drop(); } else p_memcpy(&m, &mq[0].m, sizeof m);
       if (g9r_path_for_id(path, sizeof path, one, "JPG") < 0 || p_fopen(path) != 0) { g9_meta_stats[2]++; return; }   /* RAW only, movie, or deleted */
       p_fclose(); w = (u8 *)p_scratch(&wl); r = w && wl >= G9R_WORK_MIN ? g9_meta_set(path, &m, w, wl) : G9R_E_ARG;
