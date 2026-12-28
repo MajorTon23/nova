@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.21"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.22"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
@@ -319,6 +319,12 @@ static const page pg_post = {"Colour & FX", IC_PALETTE, it_post, N(it_post), pos
 static const char *const GRAINS[] = {"Film default", "Off", "Low", "Standard", "High"};
 static const char *const GTYPE[] = {"Lumix", "Rough"};      /* G9G */
 static const char *const TEXT4[] = {"Off", "Low", "Standard", "High"};
+static void act_look_reset(const item *it)
+{
+    (void)it; if (!feat_look_adjusted()) { menu_toast(tr("Nothing to reset"), 1400); return; }
+    feat_look_reset(); menu_toast(tr("Look adjustments reset"), 1600);
+}
+static const char *inf_look_adj(const item *it) { (void)it; return feat_look_adjusted() ? tr("Changed") : tr("None"); }
 static const item it_looks[] = {
  {"Photo Styles", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},   /* b21 (D.26): the camera-menu styles at the top, clearly visible */
  {"Cinelike D / V in Photo Style", IT_TOGGLE, FL_EXP, IC_LOCK_OPEN, &cfg.cinelike, 0,0, 0,0,0,0, native_changed, 0, "The firmware's hidden styles 8 and 9 in the camera's own menu", 0},
@@ -332,6 +338,7 @@ static const item it_looks[] = {
  {"WB warmth", IT_INT, 0, IC_THERMOSTAT, &wb_shift_ab, 0,0, -12,12,1,0, engine_changed, 0, "Amber (+) or blue (-) white balance shift before the film LUT. Peek (DISP.) to tune live", 0},
  {"WB tint", IT_INT, 0, IC_TUNE, &wb_shift_gm, 0,0, -12,12,1,0, engine_changed, 0, "Green (+) or magenta (-) white balance shift before the film LUT", 0},
  {"Tone tuner", IT_SUB, FL_NEW, IC_SHOW_CHART, 0, 0,0, 0,0,0,0, 0, &pg_tone, "Contrast, shadows, highlights and levels on any style", 0},
+ {"Reset look adjustments", IT_ACTION, FL_DANGER, IC_RESTART_ALT, 0, 0,0, 0,0,0,0, act_look_reset, 0, "Strength, white balance, tone, grain and colour mixer back to neutral. The film and the LUT stay", inf_look_adj},
  {"Grain and texture", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Grain (photos)", IT_CHOICE, FL_EXP, IC_TEXTURE, &cfg.grain, GRAINS, N(GRAINS), 0,0,0,0, grain_changed, 0, "JPEG photos only (RAW untouched), through the camera's Rough Monochrome grain stage; type Lumix replaces its output by NOVA's Lumix grain. Try single shots first: long bursts may drop it; Exif may say Rough Monochrome", 0},
  {"Grain type", IT_CHOICE, FL_EXP, IC_TEXTURE, &cfg.grain_type, GTYPE, N(GTYPE), 0,0,0,0, grain_changed, 0, "Lumix: Panasonic's Grain Effect computed by NOVA (fine, mid-tone grain, luma only), adds ~0.7-1.1 s per JPEG (estimate). Bursts and shots under 1.5 s apart get Rough instead. Not yet tried on the camera", 0},   /* G9G */

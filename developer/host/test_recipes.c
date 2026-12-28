@@ -103,7 +103,24 @@ int main(int argc, char **argv)
     { static const char *const BAD[] = { "1,2,3", "", "9999,1", "x", "1,,", "-3" }; for (int i = 0; i < 6; i++) { memset(rb, 0, sizeof rb); rb_get(BAD[i]); ck(!rb[RB_SLOT], "damaged line ignored"); } }
     { static char keep[8][600]; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); menu_key(K_MENU, 0); run(60); for (int i = 0; i < 16; i++) if (strstr(card[i].name, "NOVAREC")) card[i].used = 2; for (int i = 0; i < 16; i++) if (card[i].used == 2) card[i].used = 0, card[i].name[31] = 'x';
       menu_recipe_open(); run(200); ck(!feat_recipe_has_entries() && feat_recipe_in_use() == 1, "files gone, still in use"); menu_key(K_MENU, 0); run(60); ck(!feat_recipe_in_use() && !cfg.look && !cfg.t_contrast, "taken off without the file"); for (int i = 0; i < 16; i++) if (card[i].name[31] == 'x') card[i].used = 1, card[i].name[31] = 0; }
-    feat_defaults(); feat_apply_look(); recipe_applied = -1; feat_apply_look();
+    /* "Reset look adjustments": from every single adjustment, over a recipe an older build left behind, and with a recipe in use */
+    #define RESET() { ck(feat_look_adjusted(), "seen as adjusted"); feat_look_reset(); ck(!feat_look_adjusted(), "nothing left"); }
+    for (int i = 0; i < 37; i++) {
+        feat_defaults(); recipe_applied = -1; cfg.look = f2; cfg.lut = 9; feat_apply_look(); grain_apply(); ck(!feat_look_adjusted(), "defaults: nothing adjusted"); seen was = snapshot(); int g0 = gr_lv;
+        if (i < 27) *RB_VAR_P[i] = i == 0 ? 0 : i == 4 ? 1 : 3; else if (i < 35) cm_l[i - 27] = 10; else if (i == 35) cfg.look_strength = 70; else ui_lut_strength = 40;
+        feat_apply_look(); grain_apply(); RESET(); seen e = snapshot(); e.c.g9_boot = was.c.g9_boot; ck(eq(&e, &was) && gr_lv == g0, "exactly the plain film and LUT");
+    }
+    for (int slot = 0; slot < 7; slot++) for (int known = 0; known < 2; known++) {
+        if (slot == 3 || slot == 4) continue;
+        feat_defaults(); recipe_applied = -1; memset(rb, 0, sizeof rb); n_base = 0; cfg.look = f2; cfg.t_contrast = 20; cfg.look_strength = 60; feat_apply_look(); grain_apply();
+        menu_recipe_open(); run(200); feat_recipe_select(slot); run(200); menu_key(K_MENU, 0); run(60); ck(feat_recipe_in_use() == slot + 1, "in use");
+        if (!known) { rb[RB_SLOT] = 0; cfg.look = f2; cfg.film_var = 0; feat_apply_look(); }
+        int lk = cfg.look, lt = cfg.lut; RESET(); ck(cfg.look == lk && cfg.lut == lt, "film and LUT stay"); ck(cfg.grain == 0 && gr_lv == feat_grain_level(), "grain: the film's own");
+        if (known) { ck(feat_recipe_in_use() == slot + 1, "the recipe can still be taken off"); menu_recipe_open(); run(200); menu_key(K_MENU, 0); run(60); ck(!feat_recipe_in_use() && cfg.look == f2 && !feat_look_adjusted(), "the film from before, without adjustments"); }
+        else { menu_recipe_open(); run(200); int u = feat_recipe_in_use(); ck(!u || recipe_matches_cfg(&recipe_slots[u - 1]), "no recipe left"); menu_close(); run(40);
+               int o = slot == 1 ? 0 : 1; cfg.look = f2; cfg.lut = 0; feat_apply_look(); menu_recipe_open(); run(200); feat_recipe_select(o); run(200); menu_key(K_MENU, 0); run(60); ck(feat_recipe_remove() == RECIPE_E_OK && cfg.look == f2 && !feat_look_adjusted(), "the next recipe comes off clean"); }
+    }
+    feat_defaults(); memset(rb, 0, sizeof rb); feat_apply_look(); recipe_applied = -1; feat_apply_look();
     /* refused hooks */
     feat_defaults(); s9_enabled = 0; feat_apply_look(); seen was = snapshot(); gr_ok = 0; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); ck(feat_recipe_commit(0) == RECIPE_E_APPLY, "grain hook refused: not applied"); { seen e = snapshot(); e.c.grain = was.c.grain; ck(eq(&e, &was), "grain hook refused: old look"); } menu_close();
     rec = 1; ck(menu_recipe_open() < 0 && !menu_is_open(), "not while recording"); rec = 0;

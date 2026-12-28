@@ -603,6 +603,23 @@ int feat_recipe_remove(void)
     recipe_msg_set(lost ? "Recipe removed. The film or LUT from before is not on this card" : "Recipe removed");
     return RECIPE_E_OK;
 }
+/* everything a look can be tuned with, back to neutral: strength, LUT opacity, white balance, grain, tone, colour mixer. The
+ * film, its variant and the LUT stay. A recipe in use keeps its way back to the film from before, now without adjustments. */
+static int look_is_neutral(void)
+{
+    if (cfg.look_strength != 100 || ui_lut_strength != 100) return 0;
+    for (int i = 0; i < 27; i++) if (*RB_VAR_P[i] != (i == 0)) return 0;
+    for (int i = 0; i < 8; i++) if (cm_l[i]) return 0;
+    return 1;
+}
+int feat_look_adjusted(void) { return !look_is_neutral(); }
+void feat_look_reset(void)
+{
+    cfg.look_strength = ui_lut_strength = 100; for (int i = 0; i < 27; i++) *RB_VAR_P[i] = i == 0;
+    for (int i = 0; i < 8; i++) cm_l[i] = 0;
+    if (rb[RB_SLOT]) { rb[RB_STR] = rb[RB_OP] = 100; for (int i = 0; i < 27; i++) rb[RB_ADJ + i] = i == 0; }
+    recipe_update_applied(); recipe_skip_grain = 1; feat_apply_look(); recipe_skip_grain = 0; grain_session = 1; grain_apply();
+}
 int feat_recipe_commit(int slot)
 {
     if (!recipe_active || slot < 0 || slot >= NOVA_RECIPES || slot != recipe_sel) return RECIPE_E_ARG;
