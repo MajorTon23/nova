@@ -37,7 +37,7 @@ static const char *const FN_FUNC[] = {"None", "AF point scope", "Night mode",
     "WB: AWB", "WB: Daylight", "WB: Cloudy", "WB: Shade", "WB: Incandescent", "WB: Flash", "WB: White set 1", "WB: White set 2", "WB: White set 3", "WB: White set 4", "WB: Colour temp.",
     "Style: Standard", "Style: Vivid", "Style: Natural", "Style: Monochrome", "Style: L.Monochrome", "Style: Scenery", "Style: Portrait", "Style: Custom", "Style: Cinelike D", "Style: Cinelike V",
     "Video record", "Rec / playback switch", "Operation lock",
-    "Open NOVA", "Snap focus toggle", "Snap focus next"};
+    "Open NOVA", "Snap focus toggle", "Snap focus next", "Recipe picker"};
 #define FN_N N(FN_FUNC)
 int g9p_fn_id(int i)
 {
@@ -48,12 +48,14 @@ int g9p_fn_id(int i)
     if (i <= 26) return G9FN_VIDEO_REC + (i - 24);
     if (i == 27) return G9P_FN_OPEN_NOVA;                   /* 27: handled here, not by g9_fn_run */
     if (i == 28) return G9FN_SNAP_TOGGLE;
+    if (i == 30) return G9P_FN_RECIPE;
     return G9FN_SNAP_NEXT;
 }
 
 /* ------------------------------------------------------------------ state */
 static int ae_init = 1, night_init = 1, fn_init = 1;        /* 1 = not tried yet, 0 ok, <0 refused */
 static int ae_on, night_on, fn_on_any, booted;
+static volatile int recipe_req;                             /* Fn "Recipe picker" pressed: opened by g9p_tick (NOVA's task) */
 char g9p_status_text[64];   /* last G9 action result (read by emu.py) */
 #define status g9p_status_text
 static void st(const char *a, const char *b) { status[0] = 0; s_cat(status, a); if (b) s_cat(status, b); }
@@ -139,6 +141,7 @@ int g9p_fn_code(int code)                                    /* UI task */
     int id = g9p_fn_id(*FN_FN_V[k]), r;
     if (!id) return 1;
     if (id == G9P_FN_OPEN_NOVA) { nova_request_open(); r = 1; }                                    /* only flags NOVA's task (UI task context) */
+    else if (id == G9P_FN_RECIPE) { recipe_req = 1; r = 1; }
     else r = g9_fn_run(id, 1);
     fn_last_id = id; fn_last_r = r; fn_seq++;
     return 1;
@@ -288,6 +291,7 @@ void g9p_defaults(void)
 void g9p_tick(u32 now, int menu_open)
 {
     static u32 slow;
+    if (recipe_req) { recipe_req = 0; if (!menu_open) menu_recipe_open(); }
     if (!booted) { booted = 1; if (cfg.g9_boot) { ae_apply(); night_apply(); fn_apply(); } }
     if (now - slow >= 150) {
         slow = now;

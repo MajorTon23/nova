@@ -32,7 +32,7 @@ typedef struct {
 /* G9P: {name, min, max} of the G9 port settings, saved / loaded with CFG_ITEMS (feat.c) */
 #define G9P_CFG_ITEMS(X) X(g9_minss,0,43) X(g9_minss_flash,0,1) X(g9_isolo,0,16) X(g9_isohi,0,22) X(g9_isohiv,0,22) X(g9_eo_multi,-6,6) X(g9_eo_centre,-6,6) X(g9_eo_spot,-6,6) \
     X(g9_night_lcd,0,1) X(g9_night_lcdlv,1,5) X(g9_night_evf,0,1) X(g9_night_evflv,1,5) X(g9_night_luma,0,1) X(g9_af_mag,0,3) X(g9_af_hold,0,1) X(g9_af_disp,0,2) X(g9_af_force,0,1) \
-    X(g9_fna_btn,0,9) X(g9_fna_fn,0,29) X(g9_fnb_btn,0,9) X(g9_fnb_fn,0,29) X(g9_lock_cursor,0,1) X(g9_lock_dial,0,1) X(g9_lock_disp,0,1) X(g9_rec_wb,0,1) \
+    X(g9_fna_btn,0,9) X(g9_fna_fn,0,30) X(g9_fnb_btn,0,9) X(g9_fnb_fn,0,30) X(g9_lock_cursor,0,1) X(g9_lock_dial,0,1) X(g9_lock_disp,0,1) X(g9_rec_wb,0,1) \
     X(g9_cs_slot,1,10) X(g9_cs_cslots,0,1) X(g9_boot,0,1) X(g9_cs_auto,0,1)
 extern config cfg;
 extern int film_wb_on, wb_shift_ab, wb_shift_gm;   /* per-film characteristic WB shift + user A/B & G/M fine-tune */
@@ -103,3 +103,35 @@ const char *feat_status(void);
 #define FW_FAMILY_SIZE  0x13e
 #define FW_SETTINGS     0x20709b8
 #define FW_HOLDER       0x206ed64
+/* NOVA Recipe v1: read-only picker for sparse looks in a:\NOVAREC\R1.NVR .. R8.NVR.
+ * The reader owns strict validation and reversible preview/commit; Android (MINH-99) owns the writer. */
+#define NOVA_RECIPES 8
+enum { RECIPE_ST_EMPTY = 0, RECIPE_ST_VALID = 1, RECIPE_ST_INVALID = 2, RECIPE_ST_UNREADABLE = 3, RECIPE_ST_BUSY = 4 };
+enum { RECIPE_E_OK = 0, RECIPE_E_ARG = -1, RECIPE_E_REC = -2, RECIPE_E_FS = -3, RECIPE_E_STATE = -4,
+       RECIPE_E_CHANGED = -5, RECIPE_E_APPLY = -6, RECIPE_E_PENDING = -7, RECIPE_E_EMPTY = -8 };
+enum { RECIPE_PREV_NONE = 0, RECIPE_PREV_PENDING = 1, RECIPE_PREV_APPLIED = 2, RECIPE_PREV_FAILED = 3 };
+int  feat_recipe_open(void);
+void feat_recipe_cancel(void);
+int  feat_recipe_active(void); int feat_recipe_bypass(void);
+int  feat_recipe_select(int slot);          /* highlight a slot: schedule preview or restore baseline on invalid/empty */
+void feat_recipe_set_bypass(int on);        /* live-preview off/on: restore the baseline or re-schedule the selected slot */
+int  feat_recipe_commit(int slot);          /* revalidate and commit the previewed valid slot; restores baseline on failure */
+void feat_recipe_tick(u32 now, int menu_open);
+int  feat_recipe_selected(void);
+int  feat_recipe_preview_state(void);
+int  feat_recipe_applied_slot(void);        /* 0-based slot matching the committed/current look, -1 none */
+int  feat_recipe_slot_status(int slot);
+const char *feat_recipe_slot_name(int slot);
+const char *feat_recipe_slot_error(int slot);
+const char *feat_recipe_slot_film(int slot);
+const char *feat_recipe_slot_variant_name(int slot);
+const char *feat_recipe_slot_lut(int slot);
+int  feat_recipe_slot_look(int slot);
+int  feat_recipe_slot_variant(int slot);
+int  feat_recipe_slot_strength(int slot);
+int  feat_recipe_slot_lut_kind(int slot);
+int  feat_recipe_slot_opacity(int slot);
+int  feat_recipe_slot_base(int slot);
+int  feat_recipe_valid_count(void);
+int  feat_recipe_has_entries(void);
+const char *feat_recipe_message(void);

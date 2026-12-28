@@ -35,7 +35,9 @@ void *p_memset(void *d, int c, u32 n) { return memset(d, c, n); }
 u32 p_ticks(void) { return now_ms + 754000; }
 int p_file_read(const char *p, void *d, u32 m) { (void)p; (void)d; (void)m; return -1; }
 static FILE *strm;
-int p_fopen(const char *p) { if (strstr(p, "NOVALUTS")) { strm = fopen("out/NOVALUTS.BIN", "rb"); return strm ? 0 : -1; } if (strstr(p, "NOVALANG")) { strm = fopen(getenv("NOVALANG") ? getenv("NOVALANG") : "out/NOVALANG.BIN", "rb"); return strm ? 0 : -1; } return -1; }
+/* $SIMCARD: a folder with NOVAREC/ and other card files */
+int p_fopen(const char *p) { if (getenv("SIMCARD") && p[0] == 'a' && strstr(p, "NOVAREC")) { char b[600]; snprintf(b, sizeof b, "%s%s", getenv("SIMCARD"), p + 2); for (char *q = b; *q; q++) if (*q == '\\') *q = '/'; strm = fopen(b, "rb"); return strm ? 0 : -1; }
+    if (strstr(p, "NOVALUTS")) { strm = fopen("out/NOVALUTS.BIN", "rb"); return strm ? 0 : -1; } if (strstr(p, "NOVALANG")) { strm = fopen(getenv("NOVALANG") ? getenv("NOVALANG") : "out/NOVALANG.BIN", "rb"); return strm ? 0 : -1; } return -1; }
 int p_fread(void *d, u32 n) { return strm ? (int)fread(d, 1, n, strm) : -1; }
 void p_fclose(void) { if (strm) fclose(strm); strm = 0; }
 int p_fseek(u32 off) { return strm && !fseek(strm, (long)off, SEEK_SET) ? 0 : -1; }
@@ -84,7 +86,7 @@ int ucam_state(void) { return ucs; } u32 ucam_frames(void) { return ucs ? 1234 :
 int pstyle_row_is_rom(int r) { (void)r; return 1; } int pstyle_install_curve(int r, const u8 *rec, int w) { (void)r; (void)rec; (void)w; return 0; }
 const u8 *pstyle_rom_family(int f) { (void)f; return rom_fam0; } int pstyle_names_enable(int on) { return on; } int pstyle_current(void) { return 0; }
 int p_plain_shooting(void) { return 1; }
-int p_recording(void) { return 1; }
+int p_recording(void) { return !getenv("SIMCARD"); }
 int p_battery_bars(void) { return 2; }
 void p_state_text(int w, char *d) { static const char *v[] = {"M", "1/125", "F2.8", "+0.3", "00:01:24", "09:41"}; strcpy(d, v[w]); }
 u32 p_rtc_ymd(void) { return 20261215u; }

@@ -143,7 +143,8 @@ static void fam_mixer(u32 base, void *ctx)
             for (int t = 0; t < 2; t++) { u32 a2 = base + (t ? 0xa0 : 0x80) + 2 * i + k; int v = (signed char)p_peek8(a2) + mh[b]; if (v > 127) v = 127; if (v < -128) v = -128; p_poke8(a2, (u8)v); }
         } }
 }
-static void grain_apply(void); static int film_load(int lk, int var);
+static int grain_apply(void); static int film_load(int lk, int var);
+static int recipe_skip_grain, recipe_apply_failed;       /* recipes.inc: a preview leaves the stills grain alone; a table or hook was refused */
 void feat_apply_look(void)
 {
     pstyle_restore_all_rows(); pstyle_restore_all_families();           /* always start from the factory data */
@@ -173,10 +174,10 @@ void feat_apply_look(void)
     if (cfg.look_sat && !cfg.live) family_edit_all(5, fam_sat, 0);
     if (mixer_active()) family_edit_all(5, fam_mixer, 0);
     int film_missing = 0;
-    if (lutfilm) { if (cfg.film_var < 0 || cfg.film_var > LK->nvar) cfg.film_var = 0; film_missing = !film_load(cfg.look, cfg.film_var); }
+    if (lutfilm) { if (cfg.film_var < 0 || cfg.film_var > LK->nvar) cfg.film_var = 0; film_missing = !film_load(cfg.look, cfg.film_var); if (film_missing) recipe_apply_failed = 1; }
     companion_lut();
     feat_apply_engine();
-    grain_apply();
+    if (!recipe_skip_grain) grain_apply();
     pstyle_refresh();                                                    /* the firmware recomputes the style at the next live frame */
     set_status(film_missing ? "Film LUT not found: copy the build-2 NOVALUTS.BIN to the card" : vb ? "V-Log L base for the Live LUT" : look_on ? "Film loaded" : (tone_active() ? "Tone tuner applied" : "Camera style restored"));
 }
@@ -196,13 +197,13 @@ int feat_grain_level(void)
     if (cfg.grain > 0) return cfg.grain - 1;
     return cfg.look > 0 && cfg.look <= n_looks ? looks[cfg.look - 1].grain : 0;
 }
-static void grain_apply(void)
+static int grain_apply(void)                     /* 0 = the grain hook was refused */
 {
     int lv = feat_grain_level();
     int fx = (still_border > 0 && still_border <= 6) || (still_date > 0 && still_date <= 3) || (still_glow > 0 && still_glow <= 3);
-    if (!grain_session && lv && !fx) return;
+    if (!grain_session && lv && !fx) return 1;
     if (!grain_session && !fx) lv = 0;
-    if (lv <= 0 && !fx) { g9g_hook_off(); if (grain_state() & 0x100) grain_off(); return; }
+    if (lv <= 0 && !fx) { g9g_hook_off(); if (grain_state() & 0x100) grain_off(); return 1; }
     int lumix = cfg.grain_type == 0;                                    /* G9G: Lumix grain rides on the forced Rough path */
     int sz = GRAIN_SIZE_NATIVE;
     int req_lv = lv > 0 ? lv : GRAIN_LOW;
@@ -211,7 +212,7 @@ static void grain_apply(void)
         still_border = 0; still_date = 0; still_glow = 0;
         g9g_hook_off(); grain_off();
         set_status("Grain / Still FX: firmware bytes differ, left off");
-        return;
+        return 0;
     }
     if (lv > 0 && !lumix && !fx) {
         g9g_hook_off();
@@ -225,6 +226,7 @@ static void grain_apply(void)
         }
         if (g9g_hook_cfg(flags) < 0) set_status("Still hook: firmware bytes differ");
     }
+    return 1;
 }
 void feat_grain_changed(void) { grain_session = 1; grain_apply(); }
 void feat_stillfx_changed(void) { nova_rtc_ymd = p_rtc_ymd(); grain_apply(); }
@@ -807,7 +809,7 @@ static void luts_rescan_card(void)                /* keeps a selected card LUT o
 #define CUBE_CACHE 9                              /* = the free LUT slots (MAXLUT 340, pack 326 + 2 built-in + .GX3) */
 static u8 cube_title_vlog[MAXCUBE];               /* 1 = TITLE mentions V-Log (set by the background converter) */
 static int has_vlog(const char *t);
-static u8 cube_cache[CUBE_CACHE][1641];            /* 2187 node values of 6 bits each, packed (memory: the PC-loaded build must stay below the journal) */
+static u8 cube_cache[CUBE_CACHE][1641] __attribute__((aligned(4)));   /* 2187 node values of 6 bits each, packed; holds the old look while the recipe picker is open (recipes.inc) (memory: the PC-loaded build must stay below the journal) */
 static void pk6(u8 *d, const u8 *t) { u32 acc = 0; int nb = 0, o = 0; for (int i = 0; i < 2187; i++) { acc |= (u32)(t[i] & 63) << nb; nb += 6; while (nb >= 8) { d[o++] = (u8)acc; acc >>= 8; nb -= 8; } } if (nb) d[o] = (u8)acc; }
 static void up6(u8 *t, const u8 *d) { u32 acc = 0; int nb = 0, o = 0; for (int i = 0; i < 2187; i++) { while (nb < 6) { acc |= (u32)d[o++] << nb; nb += 8; } t[i] = (u8)(acc & 63); acc >>= 6; nb -= 6; } } static signed char cube_cache_ok[CUBE_CACHE];   /* 0 pending, 1 ok, -1 failed */
 volatile int cube_rc[MAXCUBE]; static int cube_preview_only;
@@ -1076,7 +1078,7 @@ void feat_apply_engine(void)
 {
     int want_lut = cfg.lut > 0 && cfg.lut <= n_luts, have_look = cfg.look > 0 && cfg.look <= look_count();
     int want_tone = cfg.live && (have_look || tone_active()), want_sat = cfg.live && cfg.look_sat, want_tex = cfg.texture > 0 && cfg.texture <= 3;
-    if (want_lut && !lut_load(cfg.lut - 1)) { want_lut = 0; cfg.lut = 0; set_status("Could not read that LUT (file missing or not a 3D .cube)"); }
+    if (want_lut && !lut_load(cfg.lut - 1)) { want_lut = 0; cfg.lut = 0; recipe_apply_failed = 1; set_status("Could not read that LUT (file missing or not a 3D .cube)"); }
     int want_film = lutfilm_active() && !lut_vbase();
     int want_hsl_l = hsl_luma_active();
     int fab = 0, fgm = 0;
@@ -1110,7 +1112,7 @@ void feat_apply_engine(void)
         lut3d_pack(p->packed, lut_mix); p->serial = ++lut_serial;
     }
     cur_plan = p;                                                         /* single-word publish */
-    if (!p_ip_hook(1)) { cur_plan = 0; set_status("Image-engine hook site not as expected: live features off"); }
+    if (!p_ip_hook(1)) { cur_plan = 0; recipe_apply_failed = 1; set_status("Image-engine hook site not as expected: live features off"); }
 }
 /* the table the camera gets now (film + Live LUT composed), for previews and the tests; 1 = a table is active */
 int feat_hw_table(u8 *dst)
@@ -1338,7 +1340,8 @@ extern int og_uv; void og_uv_changed(void);
     X(cm_l0, cm_l[0], -50, 50, 0) X(cm_l1, cm_l[1], -50, 50, 0) X(cm_l2, cm_l[2], -50, 50, 0) X(cm_l3, cm_l[3], -50, 50, 0) \
     X(cm_l4, cm_l[4], -50, 50, 0) X(cm_l5, cm_l[5], -50, 50, 0) X(cm_l6, cm_l[6], -50, 50, 0) X(cm_l7, cm_l[7], -50, 50, 0) \
     X(still_border, still_border, 0, 6, 0) X(still_date, still_date, 0, 3, 0) X(still_date_style, still_date_style, 0, 2, 0) \
-    X(still_glow, still_glow, 0, 3, 0) X(still_glow_str, still_glow_str, 0, 2, 1)
+    X(still_glow, still_glow, 0, 3, 0) X(still_glow_str, still_glow_str, 0, 2, 1) \
+    X(lut_opacity, ui_lut_strength, 0, 100, 100)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
@@ -1719,6 +1722,8 @@ int feat_needs_fast_poll(void)
 void feat_tick(u32 now, int open)
 {
     g9p_tick(now, open);   /* G9P */
+    if (menu_is_open()) open = 1;                        /* the Recipe picker Fn may just have opened the menu */
+    feat_recipe_tick(now, open);
     livend_poll(now, open);
     snap_poll(now, open);
     { extern void og_dial_changed(int dm); og_dial_changed(0); }
@@ -1798,3 +1803,4 @@ void feat_tick(u32 now, int open)
                     s_cat(q, pp + (pp[0] ? 8 : 0)); set_status(m); menu_toast(feat_status(), 4000); } }
         sscan_poll(); ecm_poll(); }
 }
+#include "recipes.inc"

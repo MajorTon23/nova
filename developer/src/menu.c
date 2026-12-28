@@ -62,7 +62,7 @@ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? 
 #define CHIPS_Y 406
 #define TABS_Y 56
 /* ---------------------------------------------------------------- state */
-enum { SC_HOME, SC_PAGE, SC_SHELF, SC_DETAIL, SC_LUT, SC_APP };
+enum { SC_HOME, SC_PAGE, SC_SHELF, SC_DETAIL, SC_LUT, SC_APP, SC_RECIPE };
 enum { SK_SHELF, SK_LUT, SK_PAGES };
 enum { SECT_FINETUNE = 100 };
 #define PROC(i) ((i) | 0x1000)                   /* a film OS line icon rather than a Material one */
@@ -212,7 +212,8 @@ int menu_is_open(void) { return g_open || s9_is_open(); }   /* S9: */
 int menu_compact(void) { return g_open && compact && !picker && !confirm && !adj; }
 static void enter(int fresh);
 static void (*s9_ret)(int);                         /* S9: set while a NOVA screen runs on behalf of the S9 menu */
-static void s9_return(int closed) { void (*r)(int) = s9_ret; s9_ret = 0; g_open = 0; app_draw = 0; picker = confirm = 0; adj = 0; sp = 0; if (r) r(closed); }   /* S9: */
+static int recipe_drawn;                            /* preview state shown by the last frame of the recipe picker */
+static void s9_return(int closed) { feat_recipe_cancel(); void (*r)(int) = s9_ret; s9_ret = 0; g_open = 0; app_draw = 0; picker = confirm = 0; adj = 0; sp = 0; if (r) r(closed); }   /* S9: */
 static int force_classic;                           /* S9 (build 3): held MENU opens this menu even in the S9 style */
 void menu_open_classic(void) { force_classic = 1; menu_open(); force_classic = 0; }
 void menu_open(void)
@@ -221,7 +222,9 @@ void menu_open(void)
     g_open = 1; opened_at = now; picker = confirm = 0; adj = 0; compact = 0; peek_active = 0; tc.down = 0; m_last_sp = -1;
     sheet.x = sheet.v = 0; enter(0); home_spin.x = -Q16(1) / 4;
 }
-void menu_close(void) { g_open = 0; picker = confirm = 0; adj = 0; app_draw = 0; if (stk[sp].scr == SC_APP) sp--;
+int menu_recipe_shown(void) { return g_open && stk[sp].scr == SC_RECIPE; }
+void menu_close(void) { feat_recipe_cancel(); if (stk[sp].scr == SC_RECIPE) { if (sp > 0) sp--; else stk[0] = (frame){ SC_HOME, -1, 0, 0, 0 }; }   /* the picker never reopens by itself */
+    g_open = 0; picker = confirm = 0; adj = 0; app_draw = 0; if (stk[sp].scr == SC_APP) sp--;
     if (peek_active) { peek_active = 0; if (cfg.look != peek_saved_look) { cfg.look = peek_saved_look; feat_look_defer(); } if (cfg.lut != peek_saved_lut) { feat_lut_select(peek_saved_lut); lp_idx = -2; } } compact = 0;
     if (s9_ret) s9_return(1); else if (s9_is_open()) s9_close(); }   /* S9: */
 void menu_run_app(void (*draw)(int, int, int, int, u32), int (*key)(u32))
@@ -316,7 +319,7 @@ static void build_home(void)
 }
 static int list_ok(int i)
 {
-    switch (stk[sp].scr) { case SC_PAGE: return selectable(vr[i].it); case SC_LUT: return lr_kind[i] != LR_HEADER; default: return 1; }
+    switch (stk[sp].scr) { case SC_PAGE: return selectable(vr[i].it); case SC_LUT: return lr_kind[i] != LR_HEADER; case SC_RECIPE: return i >= 0 && i < NOVA_RECIPES && feat_recipe_slot_status(i) != RECIPE_ST_EMPTY; default: return 1; }
 }
 /* the shelves */
 static int film_cmp(int a, int b);
@@ -383,6 +386,11 @@ static void enter(int fresh)
     case SC_LUT: if (fresh) lut_level = 0; build_lut(); break;
     case SC_SHELF: if (fresh) shelf_enter(); break;
     case SC_DETAIL: dt_spin.x = -Q16(1) / 5; dt_spin.v = 0; dt_focus = 0; break;
+    case SC_RECIPE:                                                   /* R1..R8 keep their place when the key hints go */
+        for (int i = 0; i < NOVA_RECIPES; i++) L.h[i] = (LIST_BOT_KEYS - LIST_Y) / NOVA_RECIPES;
+        list_layout(NOVA_RECIPES, P_X, P_W, LIST_Y, LIST_H);
+        L.sel = clampi(feat_recipe_selected(), 0, NOVA_RECIPES - 1); L.scroll_to = 0; list_show(L.sel, 1);
+        break;
     default: break;
     }
     if (f->scr == SC_HOME || f->scr == SC_PAGE || f->scr == SC_LUT) {
@@ -424,6 +432,7 @@ static void maybe_refresh_cond(const item *it)
 static void pop(void)
 {
     int was_detail = stk[sp].scr == SC_DETAIL;
+    if (stk[sp].scr == SC_RECIPE) feat_recipe_cancel();
     if (stk[sp].scr == SC_APP) app_draw = 0;
     if (s9_ret && sp <= 1) { s9_return(0); return; }
     if (sp == 0) { menu_close(); return; }
@@ -435,7 +444,7 @@ static void pop(void)
     }
     go_transition();
 }   /* S9: */
-static void home(void) { if (s9_ret) { s9_return(0); return; } app_draw = 0; sp = 0; enter(0); go_transition(); }   /* S9: */
+static void home(void) { feat_recipe_cancel(); if (s9_ret) { s9_return(0); return; } app_draw = 0; sp = 0; enter(0); go_transition(); }   /* S9: */
 static void open_section(int i)
 {
     if (i < 0 || i >= nsects) return;
@@ -447,6 +456,15 @@ void menu_open_at(int lut)                       /* always NOVA's own screens, a
 {
     to_home(); menu_open_classic();              /* from Home every time: Back leads there, and the screen stack cannot fill up */
     for (int i = 0; g_open && i < nsects; i++) if (sects[i].kind == (lut ? SK_LUT : SK_SHELF)) { open_section(i); return; }
+}
+int menu_recipe_open(void)                       /* Tools > Recipes, or the NOVA Fn function "Recipe picker" */
+{
+    int r = feat_recipe_open(); if (r < 0) { menu_toast(feat_recipe_message(), 2200); return r; }
+    if (s9_is_open() && !s9_ret) s9_ret = s9_back_from_nova;                        /* from the S9 menu: Fn2 goes back there */
+    if (g_open) { push(SC_RECIPE, -1, 0); return 0; }
+    g_open = 1; opened_at = now - 1000; picker = confirm = 0; adj = 0; compact = 0; peek_active = 0; tc.down = 0; m_last_sp = -1; sheet.x = sheet.v = 0; app_draw = 0;
+    sp = 0; stk[0] = (frame){ SC_RECIPE, -1, 0, 0, 0 }; enter(1); go_transition();
+    return 0;
 }
 /* S9: */
 const page *const *menu_pages(int *n) { *n = g_ntabs; return g_tabs; }
@@ -762,8 +780,47 @@ static void key_adjust(u32 k)
     if (k & (K_RIGHT | K_UP | K_DIAL)) change(adj, 1);
     if (k & (K_MENU | K_FN2 | K_HALF)) adj = 0;
 }
+/* ---------------------------------------------------------------- Recipes picker (NOVAREC R1..R8) */
+static void recipe_step(int d, int inspect)
+{
+    /* Dial and horizontal arrows cycle usable looks. Vertical arrows also reach diagnostics. */
+    int valid_only = !inspect && feat_recipe_valid_count();
+    int s = L.sel;
+    for (int n = 0; n < NOVA_RECIPES; n++) {
+        s = (s + d + NOVA_RECIPES) % NOVA_RECIPES;
+        int st = feat_recipe_slot_status(s);
+        if (st == RECIPE_ST_EMPTY || (valid_only && st != RECIPE_ST_VALID)) continue;
+        if (s == L.sel && feat_recipe_preview_state() == RECIPE_PREV_APPLIED) return;
+        L.sel = s; stk[sp].sel = s; list_show(s, 1);
+        feat_recipe_select(s);
+        return;
+    }
+}
+static void recipe_activate(void)
+{
+    int slot = clampi(L.sel, 0, NOVA_RECIPES - 1);
+    int st = feat_recipe_slot_status(slot);
+    if (st != RECIPE_ST_VALID || feat_recipe_preview_state() == RECIPE_PREV_PENDING) return;
+    if (feat_recipe_preview_state() != RECIPE_PREV_APPLIED) { feat_recipe_select(slot); return; }
+    char nm[25]; const char *sn = feat_recipe_slot_name(slot); int i = 0; while (sn[i] && i < 24) { nm[i] = sn[i]; i++; } nm[i] = 0;
+    int r = feat_recipe_commit(slot);
+    if (r == RECIPE_E_OK) {
+        char msg[56]; msg[0] = 0; char *p = s_cat(msg, "R"); p += fmt_int(p, slot + 1); *p++ = ' '; s_cat(p, nm);
+        menu_close(); feat_note(msg, 1800); return;
+    }
+    const char *em = feat_recipe_message();
+    menu_toast(em && em[0] ? em : "Recipe apply failed", 2000);
+    if (r == RECIPE_E_REC || r == RECIPE_E_STATE || r == RECIPE_E_FS) { menu_close(); feat_note(em && em[0] ? em : "Recipe refused", 1800); }
+}
+static void key_recipe(u32 k)
+{
+    if (k & (K_UP | K_LEFT)) recipe_step(-1, k & K_UP);
+    if (k & (K_DOWN | K_RIGHT | K_DIAL)) recipe_step(1, k & K_DOWN);
+    if (k & K_MENU) recipe_activate();
+}
 static void peek_enter(void)
 {
+    if (stk[sp].scr == SC_RECIPE) { if (feat_recipe_slot_status(L.sel) == RECIPE_ST_VALID) compact = 1; return; }   /* already previewed live */
     peek_saved_look = cfg.look; peek_saved_lut = cfg.lut; peek_active = 1; compact = 1;
     int s = stk[sp].scr;
     if (s == SC_SHELF && sh_n) load_film(sh_list[sh_target], 0);
@@ -771,7 +828,7 @@ static void peek_enter(void)
 }
 static void peek_exit(void)
 {
-    compact = 0;
+    compact = 0; if (stk[sp].scr == SC_RECIPE) { feat_recipe_set_bypass(0); return; }
     if (!peek_active) return;
     peek_active = 0;
     if (cfg.look != peek_saved_look) { cfg.look = peek_saved_look; feat_look_defer(); }
@@ -782,6 +839,11 @@ static void key_peek(u32 k)
 {
     int s = stk[sp].scr;
     if (k & (K_DISP | K_FN2)) { peek_exit(); return; }
+    if (s == SC_RECIPE) {                                            /* PLAY: recipe / the look before the picker */
+        if (k & (K_PLAY | K_AFAE)) feat_recipe_set_bypass(!feat_recipe_bypass());
+        else if (k & K_MENU) { if (feat_recipe_bypass()) peek_exit(); else recipe_activate(); }
+        else if (k & (K_LEFT | K_RIGHT | K_DIAL)) recipe_step(k & K_LEFT ? -1 : 1, 0);
+        return; }
     if (k & K_MENU) {
         if (s == SC_SHELF) { peek_active = 0; compact = 0; if (sh_n) { int f = sh_list[sh_target]; load_film(f, 1); menu_toast(f ? film_name(f) : "Camera style", 1200); } return; }
         if (s == SC_LUT) { peek_active = 0; compact = 0; if (L.n) { if (lr_kind[L.sel] == LR_LUT) lut_set(lr_val[L.sel]); else if (lr_kind[L.sel] == LR_OFF) lut_set(-1); } return; }
@@ -812,6 +874,7 @@ void menu_key(u32 k, u32 held)
     case SC_LUT: key_lut(k); break;
     case SC_SHELF: key_shelf(k); break;
     case SC_DETAIL: key_detail(k); break;
+    case SC_RECIPE: key_recipe(k); break;
     }
 }
 /* ---------------------------------------------------------------- LUT preview: a colour chart through the LUT */
@@ -862,7 +925,7 @@ static void lut_preview_tick(void)
  * (momentum, rubber band), horizontal on a number row scrubs the value, from the left edge goes back, elsewhere on a section
  * page switches section; a release off the target cancels. Steppers repeat while held (380 ms, then faster). */
 #define HT(t, i) ((t) << 12 | ((i) & 0xfff))
-enum { T_ROW = 1, T_TILE, T_CARD, T_FT, T_OPT, T_OK, T_CANCEL, T_DONE, T_SCRIM, T_MINUS, T_PLUS, T_SLIDE, T_SHTAB, T_CAN, T_INFO, T_DTBTN, T_DTNAV, T_PEEK, T_FAV, T_HSLTAB, T_HSLZERO, T_LUTSET };
+enum { T_ROW = 1, T_TILE, T_CARD, T_FT, T_OPT, T_OK, T_CANCEL, T_DONE, T_SCRIM, T_MINUS, T_PLUS, T_SLIDE, T_SHTAB, T_CAN, T_INFO, T_DTBTN, T_DTNAV, T_PEEK, T_FAV, T_HSLTAB, T_HSLZERO, T_LUTSET, T_RECIPE_OK };
 static int section_page(void) { const frame *f = &stk[sp]; return f->scr == SC_PAGE && !f->pg && f->sect >= 0 && f->sect < nsects && !s9_ret; }
 static int section_next(int d) { for (int i = stk[sp].sect + d; i >= 0 && i < nsects; i += d) if (sects[i].kind == SK_PAGES) return i; return -1; }
 static void section_step(int d)
@@ -886,12 +949,14 @@ static int ui_sig(void) { return stk[sp].scr | sp << 4 | (picker != 0) << 8 | (c
 static void fire(int id, int x, int y)
 {
     int t = id >> 12, i = id & 0xfff, s = stk[sp].scr, sig = ui_sig();
-    if (id == UI_BACK) { if (stk[sp].scr == SC_LUT && lut_level > 0) menu_back(); else if (sp > 0 || s9_ret) pop(); }
+    if (id == UI_BACK) { if (stk[sp].scr == SC_LUT && lut_level > 0) menu_back(); else if (sp > 0 || s9_ret || s == SC_RECIPE) pop(); }
     else if (id == UI_PEEK) peek_enter();
     else if (id == UI_CLOSE) { menu_close(); return; }
     else switch (t) {
+    case T_RECIPE_OK: recipe_activate(); break;
     case T_ROW:
-        if (s == SC_PAGE && i < nvr) { const item *it = vr[i].it; L.sel = i; help_t0 = now; activate(it, x); }
+        if (s == SC_RECIPE) { if (i < NOVA_RECIPES && i != L.sel) { L.sel = i; stk[sp].sel = i; list_show(i, 1); feat_recipe_select(i); } }
+        else if (s == SC_PAGE && i < nvr) { const item *it = vr[i].it; L.sel = i; help_t0 = now; activate(it, x); }
         else if (s == SC_LUT && i < nlr) { L.sel = i; help_t0 = now;
             if (lut_level == 0) { if (lr_kind[i] == LR_CAT) lut_open_cat(lr_val[i]); else if (lr_kind[i] == LR_CATSET) lut_open_set(); }
             else if (lut_level == 2) { if (lr_kind[i] == LR_STRENGTH) open_adjust(&lut_op_item); else if (lr_kind[i] == LR_MODE && lut_mode_item) open_picker(lut_mode_item); else lut_activate(i, lr_kind[i] == LR_BASE ? 1 : 0); }
@@ -910,7 +975,7 @@ static void fire(int id, int x, int y)
     case T_INFO: if (sh_n && !sh_loading) { dt_film = sh_list[sh_target]; push(SC_DETAIL, -1, 0); } break;
     case T_DTBTN: dt_focus = i; key_detail(K_MENU); break;
     case T_DTNAV: detail_step(i ? 1 : -1); break;
-    case T_PEEK: if (i == 3) peek_enter(); else if (i == 0) key_peek(K_LEFT); else if (i == 1) key_peek(K_RIGHT); else peek_exit(); break;
+    case T_PEEK: if (i == 3) peek_enter(); else if (i == 0) key_peek(K_LEFT); else if (i == 1) key_peek(K_RIGHT); else if (i == 4 && s == SC_RECIPE) key_peek(K_PLAY); else peek_exit(); break;
     case T_FAV: if (s == SC_SHELF) shelf_fav_toggle(); else if (s == SC_LUT) lut_fav_toggle(); else if (s == SC_DETAIL) detail_fav_toggle(); break;
     case T_HSLTAB: if (s == SC_PAGE) hsl_switch_mode(i); break;
     case T_HSLZERO: if (s == SC_PAGE) hsl_zero_cur(); break;
@@ -1019,7 +1084,8 @@ void menu_tick(u32 now_ms)
     if (!g_open) return;
     if (toast_pending) { menu_toast(toast_pending, 1500); toast_pending = 0; }
     int s = stk[sp].scr;
-    if (s == SC_HOME || s == SC_PAGE || s == SC_LUT) list_tick(dt);
+    if (s == SC_HOME || s == SC_PAGE || s == SC_LUT || s == SC_RECIPE) list_tick(dt);
+    if (s == SC_RECIPE) { int rs = clampi(feat_recipe_selected(), 0, NOVA_RECIPES - 1); if (L.sel != rs) { L.sel = rs; list_show(rs, 1); } }   /* the card was read again */
     if (s == SC_PAGE) for (int i = 0; i < nvr; i++) { const item *it = vr[i].it;
         if (it->type == IT_TOGGLE) spring_step(&knob[i], it->val && *it->val ? Q16(1) : 0, dt, 520, 95);
         else if (it->type == IT_INT && it->val && !is_wide_int(it)) { knob[i].x = knob_of(it); knob[i].v = 0; } }
@@ -1049,7 +1115,8 @@ int menu_animating(void)
 {
     if (!g_open) return s9_animating();                                       /* S9: */
     int s = stk[sp].scr, m = 0;
-    if (s == SC_HOME || s == SC_PAGE || s == SC_LUT) m |= (L.scroll.x != L.scroll_to << 16) || L.hl.x != L.y[L.sel] << 16 || L.hlh.x != L.h[L.sel] << 16;
+    if (s == SC_RECIPE) m |= recipe_drawn != feat_recipe_preview_state() || feat_recipe_preview_state() == RECIPE_PREV_PENDING;
+    if (s == SC_HOME || s == SC_PAGE || s == SC_LUT || s == SC_RECIPE) m |= (L.scroll.x != L.scroll_to << 16) || L.hl.x != L.y[L.sel] << 16 || L.hlh.x != L.h[L.sel] << 16;
     if (s == SC_PAGE) for (int i = 0; i < nvr; i++) m |= knob[i].v != 0;
     if (s == SC_SHELF) m |= sh_pos.v != 0 || sh_pos.x != (sh_target << 16) || sh_drop.x != 0 || sh_loading;
     if (s == SC_HOME) m |= home_spin.x != 0;
@@ -1563,6 +1630,89 @@ static void draw_detail(void)
         ui_hints(dt_focus ? hd_ft : loaded ? hd_un : hd_ld, 5);
     }
 }
+static void recipe_percent(int x, int y, int value)
+{
+    char pct[12];
+    int n = fmt_int(pct, value); pct[n] = '%'; pct[n + 1] = 0;
+    g_textb_r(&F_SM, x, y, pct, C_TEXT, 0);
+}
+static void draw_recipe(void)
+{
+    recipe_drawn = feat_recipe_preview_state();
+    int slot = L.sel, st = feat_recipe_slot_status(slot), valid = st == RECIPE_ST_VALID;
+    int ps = feat_recipe_preview_state(), ready = ps == RECIPE_PREV_APPLIED;
+    int pid = pressed_id(), entries = feat_recipe_has_entries(), diagnostics = 0;
+    const char *action = !valid || ps == RECIPE_PREV_PENDING ? 0 : ready ? "Apply" : "Retry preview";
+    can_backdrop();
+    ui_topbar("Recipes", 1, 0, 0, pid, valid);
+    if (!entries) {
+        g_textb_cfit(&F_LG, 360, 172, "No recipes on this card", C_TEXT, 0, 620);
+        g_textb_cfit(&F_MD, 360, 224, "Copy recipe files to the NOVAREC folder of the card.", C_TEXT2, 0, 640);
+        g_textb_cfit(&F_MDB, 360, 320, "NOVAREC/R1.NVR  ...  R8.NVR", C_ACCENT, 0, 620);
+    } else {
+        for (int i = 0; i < NOVA_RECIPES; i++) {
+            int y = row_y(i), h = L.h[i], cy = y + h / 2, sel = i == slot;
+            int state = feat_recipe_slot_status(i), empty = state == RECIPE_ST_EMPTY, ok = state == RECIPE_ST_VALID;
+            if (!empty && !ok) diagnostics = 1;
+            if (!empty) ui_hit(L.x, y, L.w, h, HT(T_ROW, i), HK_LIST);
+            if (!band_vis(y, y + h)) continue;
+            if (sel) ui_row_highlight(L.x, L.w, y, h);
+            else if (i > 0 && i != slot + 1) g_fill(L.x + 16, y, L.w - 32, 1, C_SEP);
+            if (pid == HT(T_ROW, i)) ui_press_fill(L.x, y + 2, L.w, h - 4, 12);
+            char label[] = "R1"; label[1] += i;
+            g_textb(&F_MDB, P_X + 18, cy + 7, label, sel ? C_ACCENT : empty ? C_TEXT3 : C_TEXT2, 0);
+            const char *name = feat_recipe_slot_name(i);
+            const char *badge = ok ? (feat_recipe_applied_slot() == i ? "APPLIED" : 0) :
+                                empty ? 0 : state == RECIPE_ST_BUSY ? "BUSY" : "CHECK";
+            g_textb_fit(&F_MDB, P_X + 72, cy + 7, empty ? "Empty" : name[0] ? name : "Cannot load",
+                        empty ? C_TEXT3 : sel ? C_TEXT : C_TEXT2, 0, P_W - (badge ? 172 : 92));
+            if (badge) tag(P_X + P_W - 92, cy, badge, ok ? C_ACCENT : C_RED);
+        }
+
+        /* Fixed baselines keep the longest scan + card LUT clear of the touch target. */
+        int x = PV_X + 14, y = PV_Y, w = PV_W - 28, by = y + PV_H - 66;
+        g_rrect(PV_X, y, PV_W, PV_H, 16, C_CARD);
+        char label[] = "R1"; label[1] += slot;
+        g_textb(&F_LG, x, y + 38, label, C_ACCENT, 0);
+        if (valid) {
+            const char *status = ready ? "Preview" : ps == RECIPE_PREV_PENDING ? "Loading..." : "Not applied";
+            g_textb_fit(&F_SM, x + 54, y + 36, status, ready ? C_ACCENT : C_TEXT2, 0, w - 54);
+            if (ready || ps == RECIPE_PREV_PENDING) {
+                int film = feat_recipe_slot_look(slot), lut = feat_recipe_slot_lut_kind(slot);
+                ui_wrap(&F_MDB, feat_recipe_slot_name(slot), x, y + 72, w, 23, C_TEXT, 0, 2);
+                g_textb(&F_XS, x, y + 130, "FILM", C_TEXT2, 32);
+                if (film) recipe_percent(x + w, y + 130, feat_recipe_slot_strength(slot));
+                g_textb_fit(&F_MD, x, y + 156, film ? feat_recipe_slot_film(slot) : "Off", C_TEXT, 0, w);
+                if (feat_recipe_slot_variant(slot))
+                    g_textb_fit(&F_SM, x, y + 178, feat_recipe_slot_variant_name(slot), C_TEXT2, 0, w);
+                g_textb(&F_XS, x, y + 211, "LUT", C_TEXT2, 32);
+                if (lut) recipe_percent(x + w, y + 211, feat_recipe_slot_opacity(slot));
+                g_textb_fit(&F_MD, x, y + 237, lut ? feat_recipe_slot_lut(slot) : "Off", C_TEXT, 0, w);
+                if (lut) g_textb_fit(&F_SM, x, y + 260, lut == 1 ? "Built-in" :
+                    feat_recipe_slot_base(slot) ? "Card · V-Log base" : "Card · Camera base", C_TEXT2, 0, w);
+            } else ui_wrap(&F_SM, feat_recipe_message(), x, y + 82, w, 22, C_TEXT, 0, 7);
+            if (action) {
+                ui_hit(PV_X + 8, by - 10, PV_W - 16, 72, HT(T_RECIPE_OK, 0), 0);
+                ui_button(x, by, w, 52, action, 1, 0, pid == HT(T_RECIPE_OK, 0));
+            }
+        } else {
+            g_textb_fit(&F_MDB, x, y + 78, st == RECIPE_ST_EMPTY ? "File removed" :
+                st == RECIPE_ST_BUSY ? "Card busy" : "Cannot load", C_TEXT, 0, w);
+            ui_wrap(&F_SM, feat_recipe_slot_error(slot), x, y + 114, w, 21, C_TEXT2, 0, 5);
+            ui_wrap(&F_SM, st == RECIPE_ST_BUSY ? "Reopen Recipes when the card is ready." :
+                "Check the card and copy this recipe again.", x, y + 244, w, 21, C_TEXT, 0, 5);
+        }
+    }
+    if (!touch_mode) {
+        hint h[5]; int n = 0;
+        if (entries) h[n++] = (hint){ "<>", "Select", K_RIGHT };
+        if (diagnostics && feat_recipe_valid_count()) h[n++] = (hint){ "^v", "Inspect", K_DOWN };
+        if (action) h[n++] = (hint){ "SET", ready ? "Apply" : "Retry", K_MENU };
+        if (valid) h[n++] = (hint){ "DISP", "Peek", K_DISP };
+        h[n++] = (hint){ "Fn2", "Back", K_FN2 };
+        ui_hints(h, n);
+    }
+}
 /* ---------------------------------------------------------------- tools that draw themselves */
 static void draw_app(void)
 {
@@ -1578,9 +1728,11 @@ static void draw_peek(void)
     int y = SCR_H - 92, x0 = 16, w = SCR_W - 32, h = 80, s = stk[sp].scr, pid = pressed_id(); char lab[64], val[64]; lab[0] = val[0] = 0;
     if (s == SC_SHELF) { int f = sh_n ? sh_list[sh_target] : 0; s_cat(lab, film_brand(f)); s_cat(val, film_name(f)); }
     else if (s == SC_LUT) { int k = L.n && lr_kind[L.sel] == LR_LUT ? lr_val[L.sel] : -1; s_cat(lab, "LIVE LUT"); s_cat(val, k >= 0 ? lut_name[k] : "Off"); }
+    else if (s == SC_RECIPE) { char t[8]; int ps = feat_recipe_preview_state(); recipe_drawn = ps; s_cat(lab, tr("RECIPE")); s_cat(lab, " R"); fmt_int(t, L.sel + 1); s_cat(lab, t); s_cat(lab, "  ·  ");
+        s_cat(lab, tr(feat_recipe_bypass() ? "ORIGINAL" : ps == RECIPE_PREV_APPLIED ? "PREVIEW" : ps == RECIPE_PREV_PENDING ? "LOADING..." : "NOT LOADED")); s_cat(val, feat_recipe_slot_name(L.sel)); }
     else if (s == SC_PAGE && L.n) { upper(lab, vr[L.sel].it->label, sizeof lab); value_text(vr[L.sel].it, val); }
     else { s_cat(lab, "NOVA"); s_cat(val, cfg.look ? film_name(cfg.look) : "Camera style"); }
-    int steps = s == SC_SHELF || s == SC_LUT || s == SC_PAGE;
+    int steps = s == SC_SHELF || s == SC_LUT || s == SC_PAGE || s == SC_RECIPE;
     ui_hit(0, 0, SCR_W, SCR_H, HT(T_PEEK, 2), HK_MODAL | HK_NOPRESS);
     g_rrect(x0, y, w, h, 22, ALPHA(ui_gray(48), 236)); g_rrect(x0 + 1, y + 1, w - 2, h - 2, 21, ui_gray(20));
     if (steps) for (int d = 0; d < 2; d++) { int bx = d ? x0 + w - 104 : x0 + 8, pr = pid == HT(T_PEEK, d);
@@ -1592,7 +1744,7 @@ static void draw_peek(void)
     g_textb_cfit(&F_XS, 360, y + 28, lab, C_ACCENT, 48, 400);
     g_textb_cfit(&F_LG, 360, y + 60, val[0] ? val : "—", C_TEXT, 0, 420);
     ui_hit(132, y - 16, SCR_W - 264, SCR_H - (y - 16), HT(T_PEEK, 4), 0);
-    if (!touch_mode) { g_textb(&F_XS, x0 + 120, y + 28, (s == SC_SHELF || s == SC_LUT) ? "TRY LIVE" : "", C_TEXT3, 24); g_textb_r(&F_XS, x0 + w - 120, y + 28, "DISP", C_TEXT3, 24); }
+    if (!touch_mode) { g_textb(&F_XS, x0 + 120, y + 28, (s == SC_SHELF || s == SC_LUT) ? "TRY LIVE" : s == SC_RECIPE ? "PLAY  COMPARE" : "", C_TEXT3, 24); g_textb_r(&F_XS, x0 + w - 120, y + 28, "DISP", C_TEXT3, 24); }
 }
 /* ---------------------------------------------------------------- sheets (fos_ui.c ui_sheet; touch pass: big options)
  * picker: a grid of 72 px chips for short lists, a scrolling list of 76 px rows for long ones; risky items ask Apply /
@@ -1728,6 +1880,7 @@ void menu_draw(void)
         case SC_SHELF: draw_shelf(); break;
         case SC_DETAIL: draw_detail(); break;
         case SC_APP: draw_app(); break;
+        case SC_RECIPE: draw_recipe(); break;
         }
     }
     g_noclip();

@@ -1,0 +1,80 @@
+/* host/test_recipes.c -- the recipe picker (recipes.inc) with the real look code (feat.c), menu and film tables, a card in
+ * memory and a model of the camera's Photo Style tables: a preview must change the picture, and leaving the picker in any
+ * way must put back exactly the look from before. Run: sh host/test_recipes.sh <NOVALUTS.BIN> */
+#include "../src/feat.c"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef struct { char name[32]; unsigned char d[600000]; int len, used; } mfile;
+static mfile *card; static const char *pack; static FILE *sf; static mfile *st; static int pos, opens;
+static mfile *mf(const char *p) { for (int i = 0; i < 16; i++) if (card[i].used && !strcasecmp(card[i].name, p)) return &card[i]; return 0; }
+static void put(const char *p, const void *d, int n) { mfile *f = mf(p); for (int i = 0; !f && i < 16; i++) if (!card[i].used) f = &card[i]; strcpy(f->name, p); f->used = 1; f->len = n; memcpy(f->d, d, (size_t)n); }
+int p_fopen(const char *p) { opens++; if (sf) fclose(sf); sf = 0; st = 0; pos = 0; if (strstr(p, "NOVALUTS")) { sf = fopen(pack, "rb"); return sf ? 0 : -1; } st = mf(p); return st ? 0 : -1; }
+void p_fclose(void) { if (sf) fclose(sf); sf = 0; st = 0; }
+int p_fread(void *d, u32 n) { if (sf) return (int)fread(d, 1, n, sf); if (!st) return -1; int k = st->len - pos; if (k > (int)n) k = (int)n; if (k <= 0) return -1; memcpy(d, st->d + pos, (size_t)k); pos += k; return k; }
+int p_fseek(u32 o) { if (sf) return fseek(sf, (long)o, SEEK_SET); pos = (int)o; return 0; }
+int p_fsize(void) { if (sf) { long c = ftell(sf); fseek(sf, 0, SEEK_END); long n = ftell(sf); fseek(sf, c, SEEK_SET); return (int)n; } return st ? st->len : -1; }
+int p_file_read(const char *p, void *d, u32 m) { mfile *f = mf(p); if (!f) return -1; int k = f->len < (int)m ? f->len : (int)m; memcpy(d, f->d, (size_t)k); return k; }
+int p_file_write(const char *p, const void *s, u32 l) { return (int)l; } int p_file_remove(const char *p) { return 0; }
+static int rec, hook_ok = 1, gr_ok = 1, gr_calls, gr_lv; int p_recording(void) { return rec; } static u32 tick = 1000; u32 p_ticks(void) { return tick; }
+int p_ip_hook(int on) { return hook_ok; } int grain_set(int s, int z) { gr_calls++; gr_lv = s; return gr_ok ? 0 : -1; } void grain_off(void) { gr_calls++; gr_lv = 0; } u32 grain_state(void) { return gr_lv ? 0x100 : 0; }
+int g9g_hook_set(int l) { return 0; } void g9g_hook_off(void) {}
+/* Photo Style model: one row per style and the five colour families */
+static u8 rows[7][42], rom[7]; static u8 famrom[0x13e]; static u8 *fam(int f) { static u8 m[8][0x13e]; return m[f]; }
+void pstyle_restore_all_rows(void) { for (int i = 0; i < 7; i++) { rom[i] = 1; for (int j = 0; j < 42; j++) rows[i][j] = (u8)(j * 6); } }
+void pstyle_restore_all_families(void) { for (int f = 0; f < 5; f++) for (int i = 0; i < FW_FAMILY_SIZE; i++) p_poke8(FW_FAMILY_TABLE + (u32)(f * FW_FAMILY_SIZE + i), (u8)(i + 1)); }
+int pstyle_rows_of_style(int s, int *r, int m) { r[0] = s; return 1; } void pstyle_row_ptrs(int r, u32 o[4]) { o[0] = o[1] = o[2] = o[3] = 0x180000; for (int j = 0; j < 42; j++) p_poke8(0x180000 + (u32)j, rows[r][j]); }
+int pstyle_row_is_rom(int r) { return rom[r]; } int pstyle_install_curve(int r, const u8 *c, int w) { memcpy(rows[r], c, 42); rom[r] = 0; return 0; } const u8 *pstyle_rom_family(int f) { for (int i = 0; i < 0x13e; i++) famrom[i] = (u8)(i * 3 + f); return famrom; }
+/* what the camera gets */
+typedef struct { u8 rows[7][42], fam[5 * 0x13e], on, tab[2187], tone[42]; short wb[3]; int tex, sat, wbon, toneon; config c; int op, fwb, ab, gm; } seen;
+static u32 h32(const void *p, int n) { u32 h = 0x811c9dc5u; for (int i = 0; i < n; i++) h = (h ^ ((const u8 *)p)[i]) * 0x01000193u; return h; }
+static seen snapshot(void) { seen s; memset(&s, 0, sizeof s); memcpy(s.rows, rows, sizeof rows); for (int i = 0; i < 5 * FW_FAMILY_SIZE; i++) s.fam[i] = p_peek8(FW_FAMILY_TABLE + (u32)i);
+    plan *p = (plan *)cur_plan; if (p) { s.on = p->lut_on; if (p->lut_on) { u32 h = h32(p->packed, sizeof p->packed); memcpy(s.tab, &h, 4); } s.toneon = p->tone_on; if (p->tone_on) memcpy(s.tone, p->rec, 42); s.tex = p->texture; s.sat = p->sat_on ? p->sat : 0; s.wbon = p->wb_on; if (p->wb_on) { s.wb[0] = p->wb_r; s.wb[1] = p->wb_g; s.wb[2] = p->wb_b; } }
+    s.c = cfg; s.op = ui_lut_strength; s.fwb = film_wb_on; s.ab = wb_shift_ab; s.gm = wb_shift_gm; return s; }
+static struct { u32 serial, h; } ser[4096]; static int nser;
+static int fails, checks; static void ck(int ok, const char *m) { checks++; if (!ok) { fails++; printf("FAIL %s\n", m); } }
+static void serials(void) { plan *p = (plan *)cur_plan; if (!p || !p->lut_on) return; u32 h = h32(p->packed, sizeof p->packed); for (int i = 0; i < nser; i++) if (ser[i].serial == p->serial) { ck(ser[i].h == h, "a table serial is never used for two tables"); return; } if (nser < 4096) { ser[nser].serial = p->serial; ser[nser++].h = h; } }
+static int eq(const seen *a, const seen *b) { return !memcmp(a, b, sizeof *a); }
+static void run(int ms) { for (int i = 0; i < ms / 20; i++) { tick += 20; feat_recipe_tick(tick, menu_is_open()); menu_tick(tick); serials(); } }
+static void recipe(int slot, const char *film, const char *lut, const char *base, int op, const char *wb, const char *grain, const char *tone, const char *sat)
+{ char b[600], p[40]; int n = sprintf(b, "NOVA-RECIPE/1\nname=Slot %d\nfilm=%s\nvariant=-\nstrength=70\nlut=%s\nbase=%s\nlut_opacity=%d\nfilm_wb=1\nwb=%s\ngrain=%s\ntone=%s\nsat=%s\nhue=0,0,0,5,0,0,0,0\n", slot, film, lut, base, op, wb, grain, tone, sat);
+  n += sprintf(b + n, "crc32=%08X\n", rcp_crc32((u8 *)b, n)); sprintf(p, "a:\\NOVAREC\\R%d.NVR", slot); put(p, b, n); }
+static void cube(const char *p, int good) { static char b[600000]; int n = sprintf(b, "LUT_3D_SIZE 9\n"); int lim = good ? 9 : 4; for (int z = 0; z < lim; z++) for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) n += sprintf(b + n, "%f %f %f\n", x / 8.0, y / 10.0, z / 9.0); put(p, b, n); }
+void pages_init(void);
+int main(int argc, char **argv)
+{
+    pack = argc > 1 ? argv[1] : "out/NOVALUTS.BIN"; card = calloc(16, sizeof *card);
+    cube("a:\\LUTS\\WARM.CUB", 1); cube("a:\\LUTS\\BROKEN.CUB", 0);
+    feat_init(); pages_init(); s9_enabled = 0;
+    strcpy(cube_names[0], "WARM.CUB"); strcpy(cube_names[1], "BROKEN.CUB"); n_cubes = 2; first_cube = n_luts; n_luts += 2; first_gx3 = first_cube; strcpy(lut_name[first_cube], "WARM"); strcpy(lut_name[first_cube + 1], "BROKEN");
+    ck(n_pack_luts > 300, "film tables found");
+    int fl = 0, f2 = 0, fp = 0; for (int i = 1; i <= n_looks; i++) { if (looks[i - 1].lut >= 0) { if (!fl) fl = i; else f2 = i; } else if (!fp && feat_vlog_companion(i) < 0) fp = i; }
+    char bi[40]; sprintf(bi, "builtin:%s", lut_name[3]);
+    recipe(1, looks[fl - 1].name, "-", "camera", 100, "3,-1", "2,0", "-10,12,-15,0,0,0", "8,0,0,-15,0,0,0,0"); recipe(2, "-", bi, "camera", 40, "0,0", "0,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0");
+    recipe(3, "-", "card:WARM.CUB", "vlog", 80, "0,0", "1,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0"); recipe(4, "-", "card:BROKEN.CUB", "camera", 100, "0,0", "1,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0");
+    recipe(5, "No such film", "-", "camera", 100, "0,0", "0,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0"); recipe(6, fp ? looks[fp - 1].name : "-", "card:WARM.CUB", "camera", 55, "-2,4", "3,1", "20,0,0,0,5,5", "0,0,30,0,0,0,0,0"); recipe(7, "-", "-", "camera", 100, "0,0", "0,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0");
+    mfile *r1 = mf("a:\\NOVAREC\\R1.NVR"); { char bad[600]; memcpy(bad, r1->d, (size_t)r1->len); bad[25] ^= 1; put("a:\\NOVAREC\\R8.NVR", bad, r1->len); }
+    for (int base = 0; base < 5; base++) for (int way = 0; way < 6; way++) for (int slot = 0; slot < 8; slot++) {
+        feat_defaults(); s9_enabled = 0; rec = 0; hook_ok = gr_ok = 1; film_key = lut_loaded = -1; n_base = 0; auto_look = auto_lut = 0; grain_session = 1;
+        if (base == 1) { cfg.look = f2; cfg.look_strength = 60; cfg.t_contrast = 20; } if (base == 2) { cfg.lut = 6; ui_lut_strength = 50; cfg.cm_s2 = 40; }
+        if (base == 3) { cfg.look = fp; cfg.grain = 3; } if (base == 4) { base_store("WARM.CUB", 1); cfg.lut = first_cube + 1; wb_shift_ab = 5; }
+        feat_apply_look(); serials(); seen was = snapshot(); int g0 = gr_calls;
+        ck(menu_recipe_open() == 0 && menu_recipe_shown(), "picker opens"); run(200);
+        ck(feat_recipe_slot_status(4) == RECIPE_ST_INVALID && feat_recipe_slot_status(7) == RECIPE_ST_INVALID && feat_recipe_valid_count() == 6, "broken recipes are named, not offered");
+        for (int s = 0; s <= slot; s++) { feat_recipe_select(s); run(s & 1 ? 20 : 120); } run(200);
+        seen now = snapshot(); int good = slot != 3 && slot != 4 && slot != 7;
+        ck((feat_recipe_preview_state() == RECIPE_PREV_APPLIED) == good, "preview state"); ck(good ? !eq(&now, &was) || slot == 6 : eq(&now, &was), good ? "preview changes the look" : "nothing usable selected: the old look is there"); ck(gr_calls == g0, "a preview leaves the grain hook alone");
+        if (good) { menu_key(K_DISP, 0); menu_key(K_PLAY, 0); seen o = snapshot(); ck(eq(&o, &was), "PLAY shows the old look"); menu_key(K_PLAY, 0); run(200); seen b = snapshot(); menu_key(K_DISP, 0); ck(menu_recipe_shown(), "DISP goes back to the list"); ck(eq(&b, &now), "PLAY again shows the recipe"); }
+        int io = opens;
+        if (way == 0) menu_key(K_FN2, 0); if (way == 1) menu_key(K_HALF, 0); if (way == 2) { rec = 1; run(40); rec = 0; } if (way == 3) menu_close(); if (way == 4) { menu_key(K_DISP, 0); menu_key(K_HALF, 0); }
+        if (way < 5) { seen e = snapshot(); ck(!feat_recipe_active() && !menu_recipe_shown(), "picker left"); ck(eq(&e, &was), "leaving puts the old look back"); ck(opens == io, "without reading the card"); ck(gr_calls == g0, "grain untouched"); }
+        else { menu_key(K_MENU, 0); run(40);
+            if (good) { seen e = snapshot(); ck(!feat_recipe_active() && !menu_is_open(), "SET applies and closes"); ck(recipe_matches_cfg(&recipe_slots[slot]), "all fields taken"); now.c.g9_boot = e.c.g9_boot; ck(eq(&e, &now), "the applied look is the previewed one"); }
+            else ck(feat_recipe_active(), "SET on a bad recipe does nothing"); }
+        menu_close(); run(40);
+    }
+    /* refused hooks */
+    feat_defaults(); s9_enabled = 0; feat_apply_look(); seen was = snapshot(); gr_ok = 0; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); ck(feat_recipe_commit(0) == RECIPE_E_APPLY, "grain hook refused: not applied"); { seen e = snapshot(); e.c.grain = was.c.grain; ck(eq(&e, &was), "grain hook refused: old look"); } menu_close();
+    rec = 1; ck(menu_recipe_open() < 0 && !menu_is_open(), "not while recording"); rec = 0;
+    printf("test_recipes: %d checks, %d failed\n", checks, fails); return fails != 0;
+}
