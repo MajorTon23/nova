@@ -165,6 +165,18 @@ Não publique o `NOVASND.BIN`: ele contém o som original da Panasonic.
 - [ ] Segurar DISP. ao ligar ainda pula o NOVA uma vez.
 - [ ] Se falhar alguma vez: **não religue**. Desligue, copie o `NOVA.RUN` do cartão e anote o que fez antes.
 
+### majorton23.14: revisão de segurança
+
+- [ ] Menu em português (ou no idioma da câmera) aparece igual ao de antes, sem texto cortado de forma estranha.
+- [ ] Seus LUTs do cartão, o filme salvo, os favoritos e os recentes continuam iguais.
+- [ ] Mude um ajuste no menu da câmera (por exemplo, o Photo Style), desligue e ligue: o ajuste fica como você deixou.
+- [ ] Com "Film name in JPEG" ligado, tire 5 fotos e espere 10 segundos. Abra as fotos na câmera e no computador.
+- [ ] Com SHUTTER.WAV ligado, o som continua tocando.
+- [ ] Se você usa "Camera menu theme": o menu da câmera continua com o tema.
+- [ ] Grave um vídeo curto na qualidade que você usa e reveja na câmera.
+
+O que mudou: o NOVA não carrega mais o `NOVACS01.BIN` na câmera ao ligar. Detalhes em `docs/majorton23/security-review.md`.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar

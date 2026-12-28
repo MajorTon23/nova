@@ -8,7 +8,7 @@ and E-Shutter Tone still apply. No sound while a movie records.
 
 | Row | NOVA.CFG key | What it does |
 |---|---|---|
-| SHUTTER.WAV (default on) | `shutsnd` | On: the custom sound. Off: the camera's own sound, copied back from `a:\NOVASND.BIN`. Takes effect at once. |
+| SHUTTER.WAV (default off in this fork) | `shutsnd` | On: the custom sound. Off: the camera's own sound, copied back from `a:\NOVASND.BIN`. Takes effect at once. |
 | Current sound | | What the camera plays now: `SHUTTER.WAV`, `Camera sound`, `Saving camera sound`, `Until the battery is out`, `Silent until battery out`, `No SHUTTER.WAV`, or why the file was refused. |
 | Mechanical shutter (default Camera volume) | `shutsnd_mech` | The custom sound after mechanical and EFC shots: Off, Camera volume (E-Shutter Vol; off there = silent), Low, High. Nothing while the custom sound is off. |
 
