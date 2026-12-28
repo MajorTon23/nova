@@ -73,6 +73,7 @@ static const rng ranges[] = {
 static int detail;
 static g9cs_cfg cfg = { 1, 0, 0, 0 };
 static int inited = -1;
+int g9cs_restore_ticket;                                /* > 0 while a queued restore job may still be running */
 static u8 filebuf[G9CS_MAX_FILE] __attribute__((aligned(4)));   /* G9P: BSS, not FAR (FAR has ~2 KiB left in build 2) */
 extern char nova_scratch[];                             /* feat.c (feat.h NOVA_SCRATCH = 6144) */
 #define undo ((u8 *)nova_scratch)                       /* build 3: shared file scratch (feat.h), saves 6 KiB of image */
@@ -292,6 +293,7 @@ int g9cs_restore(int slot, int with_slots)
     u32 len = sizeof(g9cs_hdr) + get32(filebuf + 20);
     int t = p_ui_call((u32)&g9cs_commit_job | 1u, (u32)filebuf, len, (u32)(with_slots ? 1 : 0), 0);
     if (t < 0) return G9P_ERR_STATE;
+    g9cs_restore_ticket = t;    /* the job uses nova_scratch (undo): the autosave in feat.c waits for it */
     return 0;   /* queued; the job's own result is visible through the menu layer's ui_wait(ticket) */
 }
 int g9cs_delete(int slot)

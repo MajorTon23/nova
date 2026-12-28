@@ -183,7 +183,8 @@ int cube_step(cube_job *j, u32 ms)
                 if (!started) {
                     if (!g.n) { rc = CUBE_E_NOSIZE; break; }
                     if (work_len < CUBE_WORK_NEED(g.n)) { rc = CUBE_E_WORK; break; }
-                    for (int c = 0; c < 3; c++) { if (g.dmax[c] <= g.dmin[c]) rc = CUBE_E_DOMAIN; g.den[c] = (u32)(g.dmax[c] - g.dmin[c]) * 255u; }
+                    for (int c = 0; c < 3; c++) { u32 span = (u32)g.dmax[c] - (u32)g.dmin[c];   /* a span above 256 would overflow den (u32) */
+                        if (g.dmax[c] <= g.dmin[c] || span > (256u << 16)) rc = CUBE_E_DOMAIN; g.den[c] = span * 255u; }
                     if (rc) break;
                     for (int i = 0; i < NODES; i++) {                  /* lower B index of every output node */
                         int rgb[3], rgbc[3], i0[3]; u32 f[3]; node_rgb(i, rgb);

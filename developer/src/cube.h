@@ -32,7 +32,7 @@ enum {                                          /* cube_convert / cube_scan retu
     CUBE_E_1D    = -5,                          /* LUT_1D_SIZE present (1D / shaper LUTs not supported)        */
     CUBE_E_COUNT = -6,                          /* number of data lines != N^3                                 */
     CUBE_E_WORK  = -7,                          /* work buffer too small for this N                            */
-    CUBE_E_DOMAIN = -8,                         /* DOMAIN_MAX <= DOMAIN_MIN on some channel                     */
+    CUBE_E_DOMAIN = -8,                         /* DOMAIN_MAX <= DOMAIN_MIN, or more than 256 apart             */
     CUBE_E_ABORT = -10,                         /* cube_poll asked to stop: try again later                    */
     CUBE_E_FS    = -9                           /* cube_scan: volume not available / firmware error            */
 };

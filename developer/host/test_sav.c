@@ -32,7 +32,7 @@ static int fails, checks; static void ck(int ok, const char *m) { checks++; if (
 static void put(const char *p, const char *s) { mfile *f = mf(p, 1); f->len = (int)strlen(s); memcpy(f->d, s, (size_t)f->len); }
 static void wipe(void) { memset(card, 0, sizeof card); budget = -1; fail_open = 0; }
 static void feat_first_tick(void);
-static void boot_only(void) { as_init = as_force = 0; as_seen = as_written = as_change_t = as_check_t = as_key_t = as_any_t = 0; memset((void *)cfg_stats, 0, sizeof cfg_stats); feat_defaults(); s9_cfg_defaults(); feat_load(); }
+static void boot_only(void) { as_init = as_force = 0; as_seen = as_written = as_change_t = as_check_t = as_key_t = as_any_t = as_fail_t = 0; memset((void *)cfg_stats, 0, sizeof cfg_stats); feat_defaults(); s9_cfg_defaults(); feat_load(); }
 static void boot(void) { boot_only(); feat_first_tick(); }
 /* a start as in fw.c: load, then the first tick takes the state as "saved"; changes by the user come after that */
 static void feat_first_tick(void) { tick += 6000; feat_autosave_tick(tick, 0); }
@@ -87,5 +87,8 @@ int main(int argc, char **argv)
     wipe(); put(CFG, user); boot(); { feat_defaults(); s9_cfg_defaults(); cfg_reset_save(); } run(20, 0); boot(); ck(cfg.look == 0 && cfg.guides == 0, "reset before the migration: the old file does not come back");
     memcpy(card, snap, sizeof card); mf(SAV, 0)->len = 9000; boot(); ck(cfg_load_result == 3 && cfg_load_note == 2, "cut file: NOVA.CFG"); run(20, 0); ck(mf(SAV, 0)->len == 12288, "created again");
     wipe(); { char t[400]; snprintf(t, sizeof t, "%.*s", 60, user); put(CFG, t); put("a:\\NOVA.NEW", user); } boot(); ck(cfg_load_result == 4, "NOVA.CFG cut, NOVA.NEW used"); run(20, 0); boot(); ck(cfg_load_result == 1 && !memcmp(&cfg, &c0, sizeof cfg), "and migrated");
+    /* 9. a card that refuses writes: one try every 30 s, "Save now" at once; the restore job's undo copy is left alone */
+    wipe(); boot(); cfg.guides = 2; fail_open = 1 << 30; run(12, 0); u32 f0 = cfg_stats[1]; ck(f0 == 1, "first try fails"); run(20, 0); ck(cfg_stats[1] == f0, "not again within 30 s"); run(14, 0); ck(cfg_stats[1] == f0 + 1, "then once more"); feat_save(); run(2, 0); ck(cfg_stats[1] == f0 + 2, "Save now tries at once"); fail_open = 0; run(20, 0); ck(!cfg_stats[0], "still waiting"); run(20, 0); ck(cfg_stats[0] == 1, "saved once the card takes it"); boot(); ck(cfg.guides == 2, "and read back"); cfg.guides = 3; run(12, 0); cfg.guides = 4; run(12, 0); ck(cfg_stats[0] == 2, "no waiting after a success");
+    { extern int g9cs_restore_ticket, sim_ui_busy; g9cs_restore_ticket = 5; sim_ui_busy = 1; memset(nova_scratch, 0x77, sizeof nova_scratch); cfg.guides = 5; run(20, 0); int same = 1; for (int i = 0; i < NOVA_SCRATCH; i++) same &= nova_scratch[i] == 0x77; ck(same && g9cs_restore_ticket == 5, "waits for the restore job"); sim_ui_busy = 0; run(12, 0); ck(!g9cs_restore_ticket && cfg_stats[0] == 3, "then saves"); }
     printf("test_sav: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

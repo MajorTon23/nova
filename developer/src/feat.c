@@ -127,7 +127,7 @@ static void fam_from_look(u32 base, void *ctx)
     if (L->family_src >= 0 && L->family_src < PS_FAMILIES) { const u8 *src = pstyle_rom_family(L->family_src); for (int i = 0; i < FW_FAMILY_SIZE; i++) p_poke8(base + i, src[i]); }
     else if (idx > n_looks) { const u8 *src = pstyle_rom_family(0); int s = user_sat[idx - 1 - n_looks];
         for (int i = 0; i < FW_FAMILY_SIZE; i++) p_poke8(base + i, src[i]);
-        for (int i = 0; i < 8; i++) { u32 a2 = base + 0x10 + 2 * i; int v = (src[0x10 + 2 * i] | src[0x11 + 2 * i] << 8) * s / 100; if (v > 255) v = 255; p_poke16(a2, (u16)v); } }
+        for (int i = 0; i < 8; i++) { u32 a2 = base + 0x10 + 2 * i; int v = (src[0x10 + 2 * i] | src[0x11 + 2 * i] << 8) * s / 100; if (v > 255) v = 255; if (v < 0) v = 0; p_poke16(a2, (u16)v); } }
     else if (L->has_fam) { const u8 *src = pstyle_rom_family(0); for (int i = 0; i < FW_FAMILY_SIZE; i++) p_poke8(base + i, src[i]);
         for (int i = 0; i < 16; i++) p_poke8(base + 0x10 + i, L->fam[i]); for (int i = 0; i < 128; i++) p_poke8(base + 0x40 + i, L->fam[16 + i]); }
 }
@@ -843,6 +843,7 @@ static void luts_rescan_card(void)                /* the numbers may move: the L
     feat_apply_look();
 }
 /* any LUT as a 9x9x9 table: pack, built-in, .GX3 file or .cube file (also used by the menu's preview) */
+static int lut6(u8 *d, int ok) { if (ok) for (int i = 0; i < 2187; i++) d[i] &= 63; return ok; }   /* bytes from a file: the sampling maths assumes <= 63 */
 int feat_lut_table(int idx, u8 *dst)
 {
     static u8 rec[LUT_REC] FAR; u8 hd[8]; int ok = 0;
@@ -853,13 +854,13 @@ int feat_lut_table(int idx, u8 *dst)
         static char path[] = "a:\\LUT00.GX3"; int no = user_lut_no[idx - first_gx3]; path[6] = (char)('0' + no / 10); path[7] = (char)('0' + no % 10);
         if (p_fopen(path)) return 0;
         ok = p_fread(hd, 8) == 8 && p_fread(hd, 8) == 8 && p_fread(dst, 2187) == 2187; p_fclose();
-        return ok;
+        return lut6(dst, ok);
     }
     if (p_fopen(LUT_PATH)) return 0;
-    if (!p_fseek(8u + (u32)idx * LUT_REC + 24u)) { ok = p_fread(dst, 2187) == 2187; p_fclose(); return ok; }   /* build 2: one seek, one read */
+    if (!p_fseek(8u + (u32)idx * LUT_REC + 24u)) { ok = p_fread(dst, 2187) == 2187; p_fclose(); return lut6(dst, ok); }   /* build 2: one seek, one read */
     if (p_fread(hd, 8) == 8) { ok = 1; for (int i = 0; i <= idx; i++) if (p_fread(rec, LUT_REC) != LUT_REC) { ok = 0; break; }
         if (ok) for (int i = 0; i < 2187; i++) dst[i] = rec[24 + i]; }
-    p_fclose(); return ok;
+    p_fclose(); return lut6(dst, ok);
 }
 /* ---- LUT films (build 2): a shelf film = Standard-derived neutral base (Standard tone record on every style row,
  * Standard colour family) + a film-emulation 3D LUT from NOVALUTS.BIN (Rec.709 in, the camera's own processed output),
@@ -1124,6 +1125,11 @@ void feat_apply_engine(void)
         lut9_apply_hsl_luma(lut_mix, cm_l);
         lut3d_pack(p->packed, lut_mix); p->serial = ++lut_serial;
     }
+#ifdef CUBE_HOST
+    __sync_synchronize();
+#else
+    __asm volatile("dmb ish" ::: "memory");                               /* the plan's contents reach the other cores before the pointer */
+#endif
     cur_plan = p;                                                         /* single-word publish */
     if (!p_ip_hook(1)) { cur_plan = 0; recipe_apply_failed = 1; set_status("Image-engine hook site not as expected: live features off"); }
 }
@@ -1485,7 +1491,7 @@ static int sav_write(char *buf, int n)
     sav_gen = gen; sav_cur = dst; return 0;
 }
 volatile u32 cfg_stats[6];                                              /* writes, write failures, skipped (equal), deferred (unsafe), loads ok, loads rejected */
-static u32 as_seen, as_written, as_change_t, as_check_t, as_key_t; static int as_init, as_force;
+static u32 as_seen, as_written, as_change_t, as_check_t, as_key_t, as_fail_t; static int as_init, as_force;
 static int cfg_write_now(void)
 {
     char *buf = nova_scratch; int n = cfg_serialize(buf + SAV_HDR); u32 h = fnv(buf + SAV_HDR, n);
@@ -1526,14 +1532,17 @@ void feat_autosave_tick(u32 now, int open)
     u32 interval = (!as_init || open || as_force || as_seen != as_written || (as_any_t && (u32)(now - as_any_t) < 6000u)) ? 500u : 5000u;
     if (now - as_check_t < interval) return;
     as_check_t = now;
+    { extern int g9cs_restore_ticket, ui_wait(int, u32, u32 *, void (*)(u32));   /* nova_scratch is the undo copy of a queued "restore camera settings" */
+      if (g9cs_restore_ticket > 0) { if (ui_wait(g9cs_restore_ticket, 0, 0, 0) == -1) return; g9cs_restore_ticket = 0; } }
     int n = cfg_serialize(nova_scratch); u32 h = fnv(nova_scratch, n);
     if (!as_init) { as_init = 1; as_seen = as_written = h; return; }      /* the state right after start-up counts as saved */
     if (sav_migrate) { if (cfg_write_safe_now(open)) sav_migrate_now(); return; }   /* before the first save of this start */
     if (h != as_seen) { as_seen = h; as_change_t = now; }
     if (h == as_written) { as_force = 0; return; }
     if (!as_force && now - as_change_t < 2000) return;                   /* debounce: 2 s after the last change */
+    if (as_fail_t && now - as_fail_t < 30000u) return;                   /* a failed write (card full, write-protected) is tried again every 30 s */
     if (!cfg_write_safe_now(open)) { cfg_stats[3]++; return; }
-    as_force = 0; cfg_write_now();
+    as_force = 0; as_fail_t = cfg_write_now() ? (now ? now : 1) : 0;
 }
 /* b21 (F.43): camera settings (NOVACSnn.BIN, G9 port 4) saved to the card automatically, switch "Auto save".
  * majorton23: they are no longer loaded into the camera at start-up. The camera keeps what is loaded in its permanent
@@ -1565,7 +1574,7 @@ static void cs_auto_tick(u32 now, int open)
 }
 void feat_save(void)                                                    /* "Save now": at the next safe moment, no debounce */
 {
-    as_force = 1; as_change_t = 0;
+    as_force = 1; as_change_t = 0; as_fail_t = 0;                       /* asked for: at once, also after a failure */
     menu_toast(tr("Settings will be saved when the menu closes"), 1500);
 }
 void feat_recent_touch(void) { as_force = 1; as_change_t = 0; }          /* the RECENT shelf changed: persist it on the next safe moment */
@@ -1672,7 +1681,7 @@ void feat_load(void)
 static void cfg_reset_save(void)                                         /* cfg holds the defaults: save them at the next safe moment, whatever is on the card */
 {
     sav_migrate = 0;                                                     /* the old file must not come back over the defaults */
-    as_seen = fnv(nova_scratch, cfg_serialize(nova_scratch)); as_written = ~as_seen; as_init = 1; as_force = 1; as_change_t = 0;
+    as_seen = fnv(nova_scratch, cfg_serialize(nova_scratch)); as_written = ~as_seen; as_init = 1; as_force = 1; as_change_t = 0; as_fail_t = 0;
 }
 /* "Reset NOVA settings": everything back to the defaults and switched off; NOVA.SAV gets the defaults when the menu closes */
 void feat_reset_all(void)
