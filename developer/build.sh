@@ -48,16 +48,22 @@ one() {   # $1 = flavour (release|test), $2 = output dir
   for f in $LIST; do X=""; if [ "$S9" = 1 ]; then case $f in gfx|lut3d|lutc|grain|g9grain|monograin) X="-O3";; esac; else case $f in fw|menu|pages|feat) X="-DNOVA_NO_S9";; esac; fi
     [ -f src/$f.c ] && clang $CF $FX $X -c src/$f.c -o $T/$f.o & done; wait
   clang $CF $FX -c src/tramp.S -o $T/tramp.o
-  ld.lld -T nova.ld --defsym=NOVA_BASE=$BASE --gc-sections $LU $T/*.o -o $T/nova.elf
-  llvm-objcopy -O binary $T/nova.elf $2/NOVA.BIN; llvm-nm $T/nova.elf | sort > $2/nova.sym
-  if llvm-nm -u $T/nova.elf | grep -q ' U '; then echo "UNDEFINED SYMBOLS ($1):"; llvm-nm -u $T/nova.elf | grep ' U '; exit 1; fi
+  # USB variant (NOVA.BIN, loaded 48 KiB higher than the card payload, so it runs out of room first): left out when it no
+  # longer fits below the journal; every other link error stops the build. The card payload below keeps its own checks.
+  USB=1; rm -f $2/NOVA.BIN $2/nova.sym
+  if ! ld.lld -T nova.ld --defsym=NOVA_BASE=$BASE --gc-sections $LU $T/*.o -o $T/nova.elf 2> $T/usb.log; then
+    if grep 'error:' $T/usb.log | grep -qv 'error: NOVA overlaps'; then cat $T/usb.log; exit 1; fi
+    USB=0; echo "$1: NOVA.BIN (USB variant) does not fit and is left out; the card payload is not affected"; fi
+  if [ $USB = 1 ]; then llvm-objcopy -O binary $T/nova.elf $2/NOVA.BIN; llvm-nm $T/nova.elf | sort > $2/nova.sym; fi
   # standalone variant: NOVA as the loader payload itself (GXLD header, linked at 0x800000), with the USB mailbox built in
   FWX=""; if [ "$S9" != 1 ]; then FWX="-DNOVA_NO_S9"; fi   # S9:
   clang $CF $FX $FWX -DNOVA_PAYLOAD -c src/fw.c -o $T/fw.o
   ld.lld -T nova_payload.ld --gc-sections $LU $T/*.o -o $T/novap.elf
+  if llvm-nm -u $T/novap.elf | grep -q ' U '; then echo "UNDEFINED SYMBOLS ($1):"; llvm-nm -u $T/novap.elf | grep ' U '; exit 1; fi
   llvm-objcopy -O binary $T/novap.elf $2/GX80LDR_nova.BIN; llvm-nm $T/novap.elf | sort > $2/nova_payload.sym
-  [ -n "$KEEP" ] && cp $T/nova.elf $T/novap.elf $2/; rm -rf $T
-  echo "$1: $(stat -c %s $2/NOVA.BIN) B NOVA.BIN, $(stat -c %s $2/GX80LDR_nova.BIN) B payload; _end $(grep ' _end$' $2/nova.sym | cut -c1-8) / payload $(grep ' _end$' $2/nova_payload.sym | cut -c1-8) (limit 00910000)"
+  if [ -n "$KEEP" ]; then cp $T/novap.elf $2/; [ $USB = 0 ] || cp $T/nova.elf $2/; fi; rm -rf $T
+  E=$(grep ' _end$' $2/nova_payload.sym | cut -c1-8)
+  echo "$1: $(stat -c %s $2/GX80LDR_nova.BIN) B card payload; _end $E, $(( 0x90a800 - 0x$E )) B of RAM free below the journal (0090a800)"
 }
 FLAVOUR=${FLAVOUR:-both}
 [ "$FLAVOUR" = test ] || one release out
