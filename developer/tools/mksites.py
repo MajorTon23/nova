@@ -29,7 +29,7 @@ ROW = re.compile(r'\{\s*(0x[0-9a-fA-F]{6,8})u?\s*,')
 def persistent(a): return 0x20000 <= a < 0x7d0000 or 0x920000 <= a < 0x1d00000
 def strip(t): return re.sub(r'//[^\n]*', '', re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), t, flags=re.S))
 texts = {fn: strip(open(os.path.join(SRC, fn), errors='replace').read()) for fn in sorted(os.listdir(SRC))
-         if fn.endswith(('.c', '.h', '.inc')) and fn not in ('fwid.h', 'fwdisp.c', 'unhook.h', 'unhook_tab.inc')}
+         if fn.endswith(('.c', '.h', '.inc')) and fn not in ('fwid.h', 'fwdisp.c', 'unhook.h', 'unhook_tab.inc', 'unhook_tab_disp.inc')}
 defs = {}
 for fn, t in texts.items():
     for m in DEF.finditer(t): defs.setdefault(fn, {})[m.group(1)] = int(m.group(2), 16)

@@ -19,6 +19,7 @@
  * If the matching NOVA file is missing, the stub returns before anything was overwritten except 0x800000.. by a failed
  * read (nothing is called then).  Version-independent file: port13 never rewrites it. */
 #include "fwid.h"
+#define UNHOOK_DISPATCHER
 #include "unhook.h"                                /* b18: warm restart (power switch keeps RAM) */
 typedef unsigned int u32;
 typedef struct { u32 fs_open, fs_read, fs_close, dst, max, entry, arg, magic; char path[16]; } disp_par;

@@ -20,6 +20,7 @@ developer/tools/port13/cache/
 
 # firmware workspace (bring your own, never commit): see developer/DEVELOPERS.md
 /decrypted_*/
+NOVASND.BIN
 /dumps/
 /firmware/
 /candidates/

@@ -246,6 +246,7 @@ void feat_apply_rec_limit(void)
     set_status(cfg.rec_limit_off ? "29:59 limit removed (takes effect at next recording)" : "29:59 limit restored");
 }
 /* ---------- high quality playback (playback.c): firmware v1.3 only, not tried on v1.2 ---------- */
+int shutsnd_on, shutsnd_mech = 1;                            /* SHUTTER.WAV, volume after mechanical shots (shutsnd.h) */
 int pb_hq; int pb_hq_set(int on);
 void feat_apply_pb_hq(void)
 {
@@ -1368,7 +1369,7 @@ extern int jpg_meta;
     X(cm_l4, cm_l[4], -50, 50, 0) X(cm_l5, cm_l[5], -50, 50, 0) X(cm_l6, cm_l[6], -50, 50, 0) X(cm_l7, cm_l[7], -50, 50, 0) \
     X(still_border, still_border, 0, 6, 0) X(still_date, still_date, 0, 3, 0) X(still_date_style, still_date_style, 0, 2, 0) \
     X(still_glow, still_glow, 0, 3, 0) X(still_glow_str, still_glow_str, 0, 2, 1) \
-    X(lut_opacity, ui_lut_strength, 0, 100, 100) X(jpg_meta, jpg_meta, 0, 1, 0) X(pb_hq, pb_hq, 0, 1, 0)
+    X(lut_opacity, ui_lut_strength, 0, 100, 100) X(jpg_meta, jpg_meta, 0, 1, 0) X(pb_hq, pb_hq, 0, 1, 0) X(shutsnd, shutsnd_on, 0, 1, 0) X(shutsnd_mech, shutsnd_mech, 0, 3, 1)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
@@ -1528,6 +1529,7 @@ static int cfg_write_safe_now(int open)                                 /* the c
     if (as_key_t && p_ticks() - as_key_t < 4000) return 0;
     return 1;
 }
+int shutsnd_may_write(void) { extern int nova_fs_ok(void), menu_is_open(void); return !(nova_raw_keys() & 0x03) && cfg_write_safe_now(menu_is_open()) && nova_fs_ok(); }
 void feat_autosave_tick(u32 now, int open)
 {
     if (nova_raw_keys() & 0x03) as_key_t = now ? now : 1;               /* half / full press: the camera may write a file now */

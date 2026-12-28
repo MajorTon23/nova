@@ -2,6 +2,7 @@
 #include "s9menu.h"                                 /* S9: */
 #include "menu.h"
 #include "feat.h"
+#include "shutsnd.h"
 #include "lutgroups.h"
 #include "g9menu.h"
 #include "snap.h"   /* G9P */
@@ -11,9 +12,11 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.11"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.12"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
+static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
+static const char *inf_snd(const item *it) { (void)it; return tr(shutsnd_text()); }
 #if NOVA_FW == 13 || defined CUBE_HOST
 static void pb_hq_changed(const item *it) { (void)it; feat_apply_pb_hq(); menu_toast(feat_status(), 1600); }
 #endif
@@ -442,6 +445,10 @@ static const item it_disp[] = {
 #if NOVA_FW == 13 || defined CUBE_HOST
  {"High quality playback", IT_TOGGLE, FL_EXP, IC_MONITOR, &pb_hq, 0,0, 0,0,0,0, pb_hq_changed, 0, "Shows photos from the full image, not the built-in preview: sharper, a little slower. Files untouched", 0},
 #endif
+ {"Shutter sound", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
+ {"SHUTTER.WAV", IT_TOGGLE, FL_NEW, IC_GRAPHIC_EQ, &shutsnd_on, 0,0, 0,0,0,0, 0, 0, "Plays SHUTTER.WAV from the card as the shutter sound. Needs the camera's e-shutter sound switched on", 0},
+ {"Current sound", IT_INFO, FL_LIVE, IC_INFO, 0, 0,0, 0,0,0,0, 0, 0, 0, inf_snd},
+ {"Mechanical shutter", IT_CHOICE, FL_NEW, IC_SHUTTER_SPEED, &shutsnd_mech, SNDMECH, N(SNDMECH), 0,0,0,0, 0, 0, "Volume of that sound after mechanical shots", 0},
 };
 extern int ucam_hud_on, ucam_ui_on;   /* usbcam.c: NOVA.CFG webcam_hud; 1 while a stream runs (refreshed by ucam_poll) */
 static void act_webcam(const item *it)       /* plain On/Off: On starts the basic stream (the PC app starts 1080p itself), Off stops any */
