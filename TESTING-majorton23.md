@@ -247,6 +247,17 @@ A nova tentativa de salvar a cada 30 segundos, quando o cartão recusa a gravaç
 - [ ] Desligue "Apply at start-up", tire a bateria por 10 segundos e ligue: a função do Fn não é instalada sozinha.
 - [ ] Volta de versão: coloque o .14 e ligue. Filme e ajustes estão lá; os LUTs em pastas não aparecem, é esperado. Volte ao .19: tudo de volta, e só o LUT ativo pode ter que ser escolhido de novo.
 
+### majorton23.20: remover receita
+
+Relato do testador (28/12/2026): uma receita aplicada não tinha como ser retirada. Premissa do projeto: tudo que se liga também se desliga.
+
+- [ ] Uma receita aplicada no .19 aparece como "APPLIED", e SET a remove: sem filme e sem ajustes.
+- [ ] Com um filme carregado, aplique uma receita e remova: volta o filme, com os ajustes de antes.
+- [ ] Uma receita por cima de outra: remover volta ao look de antes da primeira.
+- [ ] Aplique, tire a bateria por 10 segundos, ligue e remova: volta o look de antes.
+- [ ] Mude um ajuste com a receita em uso: aparece "CHANGED", e AF em qualquer linha a remove.
+- [ ] Unload na Home avisa que o resto da receita continua ligado.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
