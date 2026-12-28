@@ -1378,7 +1378,7 @@ void feat_defaults(void)
 }
 char nova_scratch[NOVA_SCRATCH] __attribute__((aligned(4)));
 static const char SAV_PATH[] = "a:\\NOVA.SAV", CFG_PATH[] = "a:\\NOVA.CFG", NEW_PATH[] = "a:\\NOVA.NEW";
-#define SAV_REC NOVA_SCRATCH                              /* one record: header, settings text, zero padding */
+#define SAV_REC NOVA_SCRATCH                              /* one record: header, settings text, zero padding, time of the save in the last 4 bytes (little endian, 0 = unknown; not in the CRC, builds before .19 ignore it) */
 #define SAV_HDR 49                                        /* "# NOVA v5 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n" */
 #define SAV_BODY_MAX (SAV_REC - SAV_HDR - 1)              /* the text plus its closing 0 */
 static const char CFG_HEAD[] = "# NOVA settings v2: written by NOVA automatically. One key per line; unknown keys are ignored; delete the file for defaults.\n";
@@ -1472,6 +1472,8 @@ static int sav_same(int slot, const char *buf)                           /* read
         pos += (u32)(k > 0 ? k : 0); }
     p_fclose(); return ok;
 }
+static u32 sav_time;                                                    /* p_rtc_stamp() of the record in use */
+static u32 sav_tail(const char *rec) { const u8 *p = (const u8 *)rec + SAV_REC - 4; return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
 static u32 sav_gen; static int sav_cur = -1;                             /* generation and place (0 A, 1 B) of the record in use; -1 = none was loaded or written yet */
 static int cfg_load_note;
 static int sav_migrate;                                                  /* tries left to copy the old file into NOVA.SAV: 1 + (0 NOVA.CFG, 1 NOVA.NEW) in the low 4 bits, tries above */
@@ -1487,8 +1489,9 @@ static int sav_write(char *buf, int n)
     int dst = sav_cur < 0 ? 0 : sav_cur ^ 1; u32 gen = sav_gen + 1; char *h = buf;
     h = sav_put(h, "# NOVA v5 gen=", gen); h = sav_put(h, " len=", (u32)n); h = sav_put(h, " crc=", 0) - 8; h = sav_put(h, "", sav_crc(buf, n)); *h = '\n';
     p_memset(buf + SAV_HDR + n, 0, (u32)(SAV_REC - SAV_HDR - n));
+    u32 t = SAV_HDR + n + 1 <= SAV_REC - 4 ? p_rtc_stamp() : 0; if (t) for (int i = 0; i < 4; i++) buf[SAV_REC - 4 + i] = (char)(t >> 8 * i);
     if (p_file_update(SAV_PATH, buf, SAV_REC, (u32)dst * SAV_REC, SAV_REC * 2) || !sav_same(dst, buf)) return -1;
-    sav_gen = gen; sav_cur = dst; return 0;
+    sav_gen = gen; sav_cur = dst; sav_time = t; return 0;
 }
 volatile u32 cfg_stats[6];                                              /* writes, write failures, skipped (equal), deferred (unsafe), loads ok, loads rejected */
 static u32 as_seen, as_written, as_change_t, as_check_t, as_key_t, as_fail_t; static int as_init, as_force;
@@ -1580,13 +1583,20 @@ void feat_save(void)                                                    /* "Save
 void feat_recent_touch(void) { as_force = 1; as_change_t = 0; }          /* the RECENT shelf changed: persist it on the next safe moment */
 int cfg_load_result;                                                     /* 1 / 2 NOVA.SAV record A / B, 3 NOVA.CFG, 4 NOVA.NEW, 0 no file, -1 damaged (defaults) */
                                                                          /* cfg_load_note: 1 = the newer record was damaged, the other one is in use; 2 = NOVA.SAV unusable, the old NOVA.CFG is in use */
+static void s_cpy_to(char **p, const char *s, char *e) { while (*s && *p < e) *(*p)++ = *s++; while (*p > e - 4 && *s && ((*p)[-1] & 0x80)) (*p)--; }
 const char *feat_cfg_state(void)
 {
     if (!as_init) return tr("Not loaded yet");
     if (as_seen != as_written) return tr("Saving after the menu closes");
     if (!cfg_stats[0] && cfg_load_result < 0) return tr("Damaged: defaults used");
     if (!cfg_stats[0] && cfg_load_note) return tr("Restored from a copy");
-    return cfg_stats[0] ? tr("Saved") : tr("Up to date");
+    static char st[64]; char *p = st, *e = st + sizeof st - 20; u32 s = sav_time;     /* "Saved  2026-12-28 09:41": the camera's clock at the last save */
+    s_cpy_to(&p, cfg_stats[0] ? tr("Saved") : tr("Up to date"), e);
+    int mo = (int)(s >> 21 & 15), d = (int)(s >> 16 & 31), h = (int)(s >> 11 & 31), mi = (int)(s >> 5 & 63);
+    if (s >> 25 <= 99 && mo >= 1 && mo <= 12 && d >= 1 && h <= 23 && mi <= 59) {
+        *p++ = ' '; *p++ = ' '; p += fmt_int(p, 2000 + (int)(s >> 25)); int v[4] = { mo, d, h, mi };
+        for (int i = 0; i < 4; i++) { *p++ = "-- :"[i]; *p++ = (char)('0' + v[i] / 10); *p++ = (char)('0' + v[i] % 10); } }
+    *p = 0; return st;
 }
 static int keyeq(const char *a, const char *b, int n) { for (int i = 0; i < n; i++) if (a[i] != b[i]) return 0; return b[n] == 0; }
 static int cfg_valid(const char *buf, int n)                            /* v2: header and the closing "end" line; older files: accepted as they are */
@@ -1653,7 +1663,7 @@ static int cfg_load_sav(char *buf)                                      /* 1 = l
         int k = first ^ t; u32 gg;
         if (!ok[k]) continue;
         if (sav_read((u32)k * SAV_REC, buf, SAV_REC) > 0 && sav_hdr(buf, &gg, &l, &c) && sav_body_ok(buf + SAV_HDR, l) && sav_crc(buf, l) == c) {
-            buf[SAV_HDR + l] = 0; cfg_parse(buf + SAV_HDR);
+            sav_time = SAV_HDR + l + 1 <= SAV_REC - 4 ? sav_tail(buf) : 0; buf[SAV_HDR + l] = 0; cfg_parse(buf + SAV_HDR);
             sav_cur = k; sav_gen = g[first] > gg ? g[first] : gg;         /* the next save is newer than both, also than the damaged one */
             cfg_load_result = k + 1; if (t || !ok[k ^ 1]) cfg_load_note = 1;
             return 1;
@@ -1664,7 +1674,7 @@ static int cfg_load_sav(char *buf)                                      /* 1 = l
 }
 void feat_load(void)
 {
-    char *buf = nova_scratch; cfg_load_result = cfg_load_note = 0; sav_cur = -1; sav_gen = 0; sav_migrate = 0;
+    char *buf = nova_scratch; cfg_load_result = cfg_load_note = 0; sav_cur = -1; sav_gen = 0; sav_migrate = 0; sav_time = 0;
     int r = cfg_load_sav(buf);
     if (r > 0) { cfg_stats[4]++; return; }
     if (r < 0) cfg_load_result = -1;

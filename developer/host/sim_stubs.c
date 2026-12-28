@@ -30,3 +30,4 @@ void g9_meta_tick(u32 now, int open, int on, u32 card, int keys) { (void)now; (v
 int pb_hq_set(int on) { (void)on; return 0; }
 const char *shutsnd_text(void) { return "Camera sound"; }
 int g9cs_restore_ticket, sim_ui_busy; int ui_wait(int t, u32 ms, u32 *ret, void (*sl)(u32)) { (void)t; (void)ms; (void)ret; (void)sl; return sim_ui_busy ? -1 : 0; }
+u32 sim_rtc = (26u << 25) | (12u << 21) | (28u << 16) | (9u << 11) | (41u << 5); u32 p_rtc_stamp(void) { return sim_rtc; }
