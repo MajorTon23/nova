@@ -1,0 +1,54 @@
+/* host/test_keys.c -- key_after() of fw.c on the PC (cut out by test_keys.sh): the three "Open ... with" shortcuts.
+ * KEYS_OLD: also the version before them; with Film / LUT off both must do exactly the same for any key sequence. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef unsigned int u32; typedef unsigned char u8; typedef unsigned short u16; typedef short i16;
+enum { K_HALF = 1, K_FULL = 2, K_UP = 0x10, K_DOWN = 0x20, K_LEFT = 0x40, K_RIGHT = 0x80, K_DISP = 0x800, K_MENU = 0x1000, K_FN1 = 0x80000 };
+enum { NB_RUNNING = 4, NB_SKIPPED = 8 };
+static struct { int open_combo, open_film, open_lut; } cfg; static struct { int stage; } nova_boot = { NB_RUNNING };
+static int s9_enabled, app = 1, native; static u32 g9_fn_hold_mask;
+static int st_ui_app(void) { return app; } static int s9_native_active(void) { return native; } static int menu_compact(void) { return 0; }
+static void g9_fnx_key_filter(u32 *k, u32 m) { (void)k; (void)m; } static void snap_key_filter(u32 *k) { (void)k; } static void disp_task_dead(void) {} static void hud_suspend(int a) { (void)a; }
+typedef struct { u32 scans, raw_keys, keys_seen, heartbeat, open; } st;
+#define S S_new
+#include "keys_new.inc"
+#undef S
+static int fails, checks; static void ck(int ok, const char *m) { checks++; if (!ok) { fails++; printf("FAIL %s\n", m); } }
+static u32 ks[16]; static u32 scan(u32 k) { memset(ks, 0, sizeof ks); ks[0] = ks[1] = k; S_new.heartbeat = 0; new_key_after(ks); return ks[0]; }
+static u32 seen; static u32 hold(u32 k, int n) { seen = 0; for (int i = 0; i < n; i++) seen |= scan(k); return seen; }
+static u32 pop(void) { return new_q_tail == new_q_head ? 0 : new_q_keys[new_q_tail++ % 32]; }
+static void idle(void) { S_new.open = 0; while (pop()) {} hold(0, 30); }
+#ifdef KEYS_OLD
+#define S S_old
+#include "keys_old.inc"
+#undef S
+#endif
+int main(void)
+{
+    static const u32 KEY[4] = { 0, K_MENU, K_DISP, K_FN1 };
+    for (int n = 0; n < 3; n++) for (int f = 0; f < 4; f++) for (int l = 0; l < 4; l++) {
+        if (f == n + 1 || l == n + 1 || (f && f == l)) continue;
+        cfg.open_combo = n; cfg.open_film = f; cfg.open_lut = l; idle();
+        for (int k = 1; k < 4; k++) { u32 want = k == n + 1 ? 0x80000000u : k == f ? 0x80000002u : k == l ? 0x80000003u : 0;
+            u32 cam = hold(KEY[k], 80); u32 got = pop(); ck(got == want && !pop(), "a held key opens its screen, once"); ck(want ? !cam : cam == KEY[k], "the camera sees only a key without a shortcut"); ck(!!S_new.open == !!want, "open"); idle();
+            cam = hold(KEY[k], 20); u32 after = hold(0, 20); ck(want ? !cam && after == KEY[k] : cam == KEY[k] && !after, "a short press reaches the camera"); ck(!pop() && !S_new.open, "and opens nothing"); idle(); }
+        if (f && l) {   /* two keys: released early, the first must not go on counting with the second */
+            hold(KEY[f], 30); hold(KEY[f] | KEY[l], 5); hold(KEY[l], 40); ck(!S_new.open && !pop(), "30 scans of one + 40 of the other open nothing"); hold(KEY[l], 30); ck(pop() == 0x80000003u, "the second key counts for itself"); idle();
+            hold(KEY[f], 10); hold(KEY[f] | KEY[l], 60); ck(pop() == 0x80000002u && !pop(), "both held: the one pressed first"); idle(); }
+    }
+    s9_enabled = 1; cfg.open_combo = 0; cfg.open_film = 3; cfg.open_lut = 0; idle();
+    hold(K_MENU, 80); ck(pop() == 0x80000001u, "S9 style: held MENU = NOVA's own menu"); idle(); hold(K_MENU, 10); hold(0, 2); ck(pop() == 0x80000000u, "S9 style: short MENU = S9 menu"); idle(); hold(K_FN1, 80); ck(pop() == 0x80000002u, "S9 style: film shelf"); idle();
+    cfg.open_combo = 2; cfg.open_film = 1; idle(); hold(K_MENU, 80); ck(pop() == 0x80000002u, "S9 style, film on MENU: held"); idle(); hold(K_MENU, 10); hold(0, 2); ck(pop() == 0x80000000u, "S9 style, film on MENU: short = S9 menu"); idle();
+#ifdef KEYS_OLD
+    static const u32 R[8] = { 0, 0, K_MENU, K_DISP, K_FN1, K_HALF, K_UP, K_MENU | K_HALF }; srand(23); long diff = 0; cfg.open_film = cfg.open_lut = 0;
+    for (int round = 0; round < 600; round++) { cfg.open_combo = round % 3; s9_enabled = (round / 3) & 1; idle(); memset(&S_old, 0, sizeof S_old); S_old = S_new;
+        old_q_head = old_q_tail = new_q_head = new_q_tail = 0; old_prev_raw = new_prev_raw; old_hold_scans = old_replay_scans = old_wait_release = old_combo_fired = old_rep_scans = 0; new_rep_scans = 0;
+        for (int i = 0; i < 300; i++) { u32 k = R[rand() & 7]; int n = rand() % 80 + 1; if (rand() % 6 == 0) native ^= 1; if (rand() % 9 == 0) app = rand() % 3; if (rand() % 4 == 0) S_old.open = S_new.open = 0;
+            while (n--) { u32 a[16] = {k, k}, b[16] = {k, k}; S_old.heartbeat = S_new.heartbeat = 0; old_key_after(a); new_key_after(b); if (memcmp(a, b, sizeof a) || S_old.open != S_new.open || old_q_head != new_q_head) diff++; old_q_tail = old_q_head; new_q_tail = new_q_head; } }
+        native = 0; app = 1; }
+    for (int i = 0; i < 32; i++) if (old_q_keys[i] != new_q_keys[i]) diff++;
+    ck(!diff, "Film / LUT off: same as before for random keys"); 
+#endif
+    printf("test_keys: %d checks, %d failed\n", checks, fails); return fails != 0;
+}

@@ -587,7 +587,9 @@ static void popup_commit(void)
         opt_item = pop_r->ref; opt_val = (u16)pop_vals[k]; opt_done = 0; opt_t0 = now;   /* natm2: shown at once, confirmed by nm_poll */
         nm_refresh(); refresh_at = 0; }
     else if (pop_kind == 2) { my.flags = (u8)((my.flags & ~1) | (pop_vals[k] ? 1 : 0)); my_dirty = 1; }
-    else { const item *it = nv[pop_r->ref]; if (it->val) { *it->val = pop_vals[k]; if (it->changed) it->changed(it); } }
+    else { const item *it = nv[pop_r->ref]; const char *by = it->val && it->type == IT_CHOICE ? menu_choice_taken(it->val, pop_vals[k]) : 0;
+        if (by) { static char m[64]; m[0] = 0; s_cat(m, tr("Key already used by: ")); s_cat(m, tr(by)); s9_toast(m, 1800); }
+        else if (it->val) { *it->val = pop_vals[k]; if (it->changed) it->changed(it); } }
     cache_sub = -1;
 }
 static void num_open(const item *it, int screen_row) { num_it = it; num_val = num_orig = *it->val; ov = OV_NUM; ov_row = screen_row; ov_t0 = (int)now; }

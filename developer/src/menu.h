@@ -15,6 +15,8 @@ typedef struct { u32 bg, rail, row, row_sel, text, dim, accent, accent_text, war
 extern theme T;
 void menu_init(const page *const *tabs, int ntabs);
 void menu_open(void); void menu_close(void); int menu_is_open(void);
+void menu_open_at(int lut);                            /* Interface > Open Film / LUT with: NOVA opened on the film shelf (0) or Live LUT (1) */
+const char *menu_choice_taken(const int *val, int k);  /* pages.c: the row that already uses the key choice k of setting *val stands for; 0 = free */
 void menu_open_classic(void);                          /* S9 (build 3): NOVA's own menu even when the S9 style is on (held MENU) */
 void menu_key(u32 pressed_mask, u32 held_mask);        /* newly pressed keys / all held keys (for repeat) */
 void menu_tick(u32 now_ms);                            /* once per frame */

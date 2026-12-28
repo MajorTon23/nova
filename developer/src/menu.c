@@ -129,7 +129,7 @@ static void change(const item *it, int d)
 {
     if (!it || !it->val) return;
     if (it->type == IT_TOGGLE) *it->val = !*it->val;
-    else if (it->type == IT_CHOICE) *it->val = (*it->val + d + it->nch) % it->nch;
+    else if (it->type == IT_CHOICE) { int k = *it->val, g = 0; do k = (k + d + it->nch) % it->nch; while (menu_choice_taken(it->val, k) && ++g < it->nch); *it->val = k; }   /* the arrows step over a key another row uses */
     else if (it->type == IT_INT) { int v = *it->val + d * (it->step ? it->step : 1); if (v < it->min) v = it->min; if (v > it->max) v = it->max; if (v == *it->val) return; *it->val = v; }
     else return;
     if (it->changed) it->changed(it);
@@ -441,6 +441,11 @@ static void open_section(int i)
     if (i < 0 || i >= nsects) return;
     if (sects[i].kind == SK_SHELF) push(SC_SHELF, i, 0); else if (sects[i].kind == SK_LUT) push(SC_LUT, i, 0); else push(SC_PAGE, i, 0);
 }
+void menu_open_at(int lut)                       /* always NOVA's own screens, also with the S9 style on: the key names the screen it opens */
+{
+    menu_open_classic();
+    for (int i = 0; g_open && i < nsects; i++) if (sects[i].kind == (lut ? SK_LUT : SK_SHELF)) { open_section(i); return; }
+}
 /* S9: */
 const page *const *menu_pages(int *n) { *n = g_ntabs; return g_tabs; }
 void menu_delegate(int what, const page *pg, void (*ret)(int))
@@ -503,7 +508,9 @@ static void open_picker(const item *it)
 }
 static void pick_apply(int k)
 {
-    const item *it = picker; picker = 0; pick_pend = -1;
+    const item *it = picker; const char *by = it && it->val && k >= 0 && k < it->nch ? menu_choice_taken(it->val, k) : 0;
+    if (by) { static char m[64]; m[0] = 0; s_cat(m, tr("Key already used by: ")); s_cat(m, tr(by)); menu_toast(m, 1800); return; }   /* the sheet stays up for another choice */
+    picker = 0; pick_pend = -1;
     if (it && it->val && k >= 0 && k < it->nch && *it->val != k) { *it->val = k; if (it->changed) it->changed(it); maybe_refresh_cond(it); }
 }
 static void lut_op_changed(const item *it) { (void)it; lp_idx = -2; if (cfg.lut) feat_apply_engine(); }

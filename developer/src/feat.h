@@ -15,7 +15,8 @@ typedef struct {
     int cm_h0, cm_h1, cm_h2, cm_h3, cm_h4, cm_h5, cm_h6, cm_h7;      /* colour mixer: hue shift per band */
     int rec_limit_off, open_gate;                                    /* video */
     int guides, guide_color, guide_dim, safe;                        /* overlays */
-    int theme, opacity, open_combo;                                  /* interface */
+    int theme, opacity, open_combo;                                  /* interface; open_combo: the key held to open NOVA, 0 MENU, 1 DISP., 2 Fn1 */
+    int open_film, open_lut;                                         /* the key held to open the film shelf / Live LUT: 0 off, 1 MENU, 2 DISP., 3 Fn1; never a key another of the three has */
     int film_var, grain, texture, lmonod;                            /* build 2: film variant, stills grain (0 film default, 1 off, 2..4 low..high), video texture, L.Mono D */
     int c24, sscan, sscan_hz, ecm;                                   /* 4K 24p mode, Synchro Scan on + frequency (Hz x 100), EC in M */
     int grain_type;                                                  /* G9G: stills grain type, 0 Lumix, 1 Rough */
