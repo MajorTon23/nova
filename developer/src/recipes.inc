@@ -288,7 +288,7 @@ static int rcp_parse(const u8 *buf, int n, recipe_slot *r)
 
 static void recipe_path(int slot, char *b)
 {
-    b[0] = 0; s_cat(b, "a:\\NOVAREC\\R"); fmt_int(b + rcp_len(b), slot + 1); s_cat(b, ".NVR");
+    b[0] = 0; s_cat_raw(b, "a:\\NOVAREC\\R"); fmt_int(b + rcp_len(b), slot + 1); s_cat_raw(b, ".NVR");
 }
 static void recipe_read_slot(int slot, recipe_slot *out)
 {
