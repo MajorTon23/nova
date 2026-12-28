@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "cube.h"
+void *p_memset(void *d, int c, u32 n) { u8 *p = d; while (n--) *p++ = (u8)c; return d; }
+u32 p_ticks(void) { return 0; }                         /* the converter runs to the end in one go here */
 static FILE *f; static const char *fn;
 int p_fopen(const char *p) { (void)p; f = fopen(fn, "rb"); return f ? 0 : -1; }
 int p_fread(void *d, u32 n) { return (int)fread(d, 1, n, f); }
