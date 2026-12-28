@@ -152,6 +152,38 @@ int p_fseek(u32 off)
     long long r = ((long long (*)(fs_file *, int, long long, int))(0x317902u | 1))(&g_stream, 0, (long long)off, 0);
     return (u32)r == off && (u32)((unsigned long long)r >> 32) == 0 ? 0 : -1;
 }
+/* NOVA.SAV: a container of two equal records (total = 2 * rec_len). When the file has its full size, only rec_len bytes at
+ * `off` are overwritten through an existing read/write handle: no truncate, no create, no change of length. Otherwise it is
+ * created once with the record in both places. Written in 2048-byte steps as p_file_write_all (fs_write comes back short).
+ * Ported from YukinoWD/nova-addFavorite@a044392 (nova-WD 1.0.3). */
+static int fs_write_steps(fs_file *f, const u8 *src, u32 len)
+{
+    u32 off = 0;
+    while (off < len) { u32 want = len - off > 2048 ? 2048 : len - off;
+        int n = fs_write(f, src + off, want); if (n <= 0) return -1; off += (u32)n; S.heartbeat = 0; disp_alive(); }
+    return 0;
+}
+int p_file_update(const char *path, const void *rec, u32 rec_len, u32 off, u32 total)
+{
+    if (!nova_fs_ok() || total != rec_len * 2 || (off != 0 && off != rec_len)) return -1;
+    long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
+    S.heartbeat = 0; disp_alive();
+    fs_file f; int r = -1;
+    if (!fs_open(&f, path, 2, 2)) {                                      /* existing, read/write (as g9_rating.c) */
+        long long sz = sk(&f, 0, 0, 2);
+        if ((u32)((unsigned long long)sz >> 32) != 0 || (u32)sz >= 0x80000000u) { fs_close(&f); return -1; }   /* unknown size: never truncate a file we cannot judge */
+        if ((u32)sz >= total) {
+            if (sk(&f, 0, (long long)off, 0) == (long long)off) r = fs_write_steps(&f, rec, rec_len);
+            if (fs_close(&f)) r = -1;
+            S.heartbeat = 0; return r;
+        }
+        fs_close(&f);                                                    /* cut short while it was being created: create it again */
+    }
+    if (fs_open(&f, path, 1, 1)) return -1;
+    r = fs_write_steps(&f, rec, rec_len); if (!r) r = fs_write_steps(&f, rec, rec_len);
+    if (fs_close(&f)) r = -1;
+    S.heartbeat = 0; return r;
+}
 /* b25: size of the open stream (fs_seek to the end, whence 2, then back to 0); -1 = unknown */
 int p_fsize(void)
 {

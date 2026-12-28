@@ -21,5 +21,7 @@ void og_disp_height_tramp(void) { }
 void lens_tramp(void)           { }   /* Snap Focus lens-hook trampoline (asm on camera) */
 int  p_file_write_all(const char *path, const void *src, u32 len) { (void)path; (void)src; (void)len; return 0; }
 
+int  p_file_update(const char *path, const void *rec, u32 rl, u32 off, u32 total) { (void)path; (void)rec; (void)rl; (void)off; (void)total; return -1; }
+
 /* --- data symbol updated by the NOVA task on the camera --- */
 volatile u32 nova_rtc_ymd = 20261227u;

@@ -8,6 +8,7 @@ void *p_memset(void *d, int c, u32 n);
 u32   p_ticks(void);                         /* milliseconds */
 int   p_file_read(const char *path, void *dst, u32 max);     /* bytes or <0 */
 int   p_file_write(const char *path, const void *src, u32 len);
+int   p_file_update(const char *path, const void *rec, u32 rec_len, u32 off, u32 total);   /* rewrite one of the two records of a fixed container in place; creates it (both records equal) when absent or cut short. 0 = ok */
 int   p_file_write_all(const char *path, const void *src, u32 len);  /* b29b: chunks it (fs_write can come back short) */
 int   p_fopen(const char *path);                             /* one sequential read stream at a time: 0 = ok */
 int   p_fread(void *dst, u32 len); void p_fclose(void);
