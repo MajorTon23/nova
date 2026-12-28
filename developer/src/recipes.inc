@@ -31,7 +31,7 @@ typedef char recipe_bak_fits[(sizeof(recipe_bak) <= sizeof cube_cache) ? 1 : -1]
 
 static recipe_slot recipe_slots[NOVA_RECIPES];
 static u8 recipe_io[513];
-static int recipe_sel, recipe_applied, recipe_preview_state, recipe_preview_slot, recipe_pending_slot, recipe_bypass;
+static int recipe_applied = -1, recipe_sel, recipe_preview_state, recipe_preview_slot, recipe_pending_slot, recipe_bypass;
 static u32 recipe_pending_t, recipe_card_seen;
 static char recipe_msg[80];
 
@@ -427,7 +427,7 @@ static int recipe_has_entries_scan(void)
 }
 static void recipe_choose_after_scan(void)
 {
-    int sel = recipe_sel;
+    int sel = recipe_sel; if (sel < 0 && recipe_applied < 0 && rb[RB_SLOT]) sel = rb[RB_SLOT] - 1;
     if (sel < 0 || sel >= NOVA_RECIPES || recipe_slots[sel].status != RECIPE_ST_VALID) {
         sel = recipe_applied;
         if (sel < 0 || sel >= NOVA_RECIPES || recipe_slots[sel].status != RECIPE_ST_VALID) {
@@ -544,6 +544,65 @@ void feat_recipe_tick(u32 now, int menu_open)
         }
     }
 }
+/* ---- taking a recipe off again: the look from before it, also after a restart (rb[], feat.c) ---- */
+static int *const RB_VAR_P[27] = { &film_wb_on, &wb_shift_ab, &wb_shift_gm, &cfg.grain, &cfg.grain_type, &cfg.t_contrast, &cfg.t_shadows, &cfg.t_highlights, &cfg.t_mid, &cfg.t_black, &cfg.t_white,
+    &cfg.cm_s0, &cfg.cm_s1, &cfg.cm_s2, &cfg.cm_s3, &cfg.cm_s4, &cfg.cm_s5, &cfg.cm_s6, &cfg.cm_s7, &cfg.cm_h0, &cfg.cm_h1, &cfg.cm_h2, &cfg.cm_h3, &cfg.cm_h4, &cfg.cm_h5, &cfg.cm_h6, &cfg.cm_h7 };
+#define RB_S_MAX 100
+#define RB_H_MAX 24
+static int rb_lim(int i, int hi) { static const signed char L[11] = { 0, -12, -12, 0, 0, -50, -50, -50, -50, 0, 0 }, H[11] = { 1, 12, 12, 4, 1, 50, 50, 50, 50, 30, 30 }; return i < 11 ? (hi ? H[i] : L[i]) : i < 19 ? (hi ? RB_S_MAX : -RB_S_MAX) : hi ? RB_H_MAX : -RB_H_MAX; }
+static int rb_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static void rb_id(int lut, char *d) { d[0] = 0; if (lut > 0 && lut <= n_luts) lut_id(lut - 1, d); }
+static int rb_film_same(void) { return cfg.look == look_from_file(rb[RB_RLOOK]) && (!cfg.look || cfg.film_var == rb[RB_RVAR]); }   /* the recipe's film / LUT is still the one in use */
+static int rb_lut_same(void) { char id[CARD_ID_LEN]; rb_id(cfg.lut, id); return same_name(id, rb_rlut); }
+static void rb_before(void)                              /* cfg = the look a recipe is about to replace */
+{
+    int on = rb[RB_SLOT];                                /* a recipe over another one: the look before the first stays, except what was chosen by hand since */
+    if (!on || !rb_film_same()) { rb[RB_LOOK] = (short)look_to_file(cfg.look); rb[RB_VAR] = (short)cfg.film_var; rb[RB_STR] = (short)cfg.look_strength; rb_text(rb_film, sizeof rb_film, cfg.look > 0 && cfg.look <= look_count() ? look_get(cfg.look)->name : ""); }
+    if (!on || !rb_lut_same()) { rb_id(cfg.lut, rb_lut); rb[RB_OP] = (short)ui_lut_strength; }
+    if (!on) for (int i = 0; i < 27; i++) rb[RB_ADJ + i] = (short)*RB_VAR_P[i];
+}
+static void rb_neutral(void)                             /* in use, but what was there before is not known (applied by an older build): no film, no LUT, nothing adjusted */
+{
+    p_memset(rb, 0, sizeof rb); rb_film[0] = rb_lut[0] = 0; rb[RB_STR] = rb[RB_OP] = 100; rb[RB_ADJ] = 1; rb[RB_RBASE] = -1;
+}
+static void rb_base_back(void)                           /* V-Log / camera base of the recipe's card LUT, as it was */
+{
+    int l = rb[RB_RBASE] >= 0 && rb_rlut[0] ? lut_find(first_cube, rb_rlut) : 0; char n[CARD_KEY_LEN];
+    if (l && feat_lut_is_card(l - 1) && feat_lut_base(l - 1) != rb[RB_RBASE]) { card_name(l - 1, n); base_store(n, rb[RB_RBASE]); if (lut_loaded == l - 1) lut_loaded = -1; }
+}
+static void rb_used(const recipe_slot *r, int slot, int base)
+{
+    rb[RB_SLOT] = (short)(slot + 1); rb[RB_RLOOK] = (short)look_to_file(r->look); rb[RB_RVAR] = r->variant; rb[RB_RBASE] = (short)base; rb_id(r->lut_kind ? r->lut_idx : 0, rb_rlut);
+}
+int feat_recipe_in_use(void)                             /* 1..8, 0 = none */
+{
+    return rb[RB_SLOT] ? rb[RB_SLOT] : recipe_applied >= 0 && (recipe_active || recipe_matches_cfg(&recipe_slots[recipe_applied])) ? recipe_applied + 1 : 0;
+}
+int feat_recipe_remove(void)
+{
+    extern int nova_fs_ok(void);
+    if (!feat_recipe_in_use()) return RECIPE_E_ARG;
+    if (p_recording()) { recipe_msg_set("Recipe: not while recording"); return RECIPE_E_REC; }
+    if (!nova_running() || !p_plain_shooting() || !p_arena_free() || s9_native_active()) { recipe_msg_set("Recipes unavailable in this camera mode"); return RECIPE_E_STATE; }
+    if (!nova_fs_ok()) { recipe_msg_set("Recipe: card busy or unavailable"); return RECIPE_E_FS; }
+    int known = rb[RB_SLOT], ra = recipe_applied; feat_recipe_cancel();                     /* the preview goes first */
+    if (!known) { rb_neutral(); rb_used(&recipe_slots[ra], ra, -1); }
+    int lost = 0; rb_base_back();
+    if (rb_lut_same()) {
+        cfg.lut = rb_lut[0] ? lut_find(0, rb_lut) : 0; lost |= rb_lut[0] && !cfg.lut; ui_lut_strength = rb_clamp(rb[RB_OP], 0, 100);
+    }
+    if (rb_film_same()) {
+        cfg.look = rb[RB_LOOK] > 0 ? look_by_name(look_from_file(rb[RB_LOOK]), rb_film) : 0; if (!feat_film_available(cfg.look)) cfg.look = 0;
+        lost |= rb[RB_LOOK] > 0 && !cfg.look; cfg.film_var = cfg.look ? rb_clamp(rb[RB_VAR], 0, 4) : 0; cfg.look_strength = rb_clamp(rb[RB_STR], 0, 100);
+    }
+    for (int i = 0; i < 27; i++) *RB_VAR_P[i] = rb_clamp(rb[RB_ADJ + i], rb_lim(i, 0), rb_lim(i, 1));
+    look_stash = 0; stash_on = 0; lut_before = 0; byp_look = byp_lut = 0;
+    { int comp = feat_vlog_companion(cfg.look); auto_look = comp >= 0 ? cfg.look : 0; auto_lut = comp >= 0 ? cfg.lut == n_pack_luts + comp + 1 ? cfg.lut : -1 : 0; }
+    rb[RB_SLOT] = 0; rb_film[0] = rb_lut[0] = rb_rlut[0] = 0; recipe_applied = -1;
+    look_pending = 0; recipe_skip_grain = 1; feat_apply_look(); recipe_skip_grain = 0; grain_session = 1; grain_apply();
+    recipe_msg_set(lost ? "Recipe removed. The film or LUT from before is not on this card" : "Recipe removed");
+    return RECIPE_E_OK;
+}
 int feat_recipe_commit(int slot)
 {
     if (!recipe_active || slot < 0 || slot >= NOVA_RECIPES || slot != recipe_sel) return RECIPE_E_ARG;
@@ -557,6 +616,7 @@ int feat_recipe_commit(int slot)
     if (recipe_preview_state != RECIPE_PREV_APPLIED || recipe_preview_slot != slot || recipe_slots[slot].status != RECIPE_ST_VALID) {
         recipe_msg_set("Select a valid recipe first"); return RECIPE_E_APPLY;
     }
+    int was_applied = recipe_applied;
     recipe_slot now; recipe_read_slot(slot, &now);
     if (now.status != RECIPE_ST_VALID) {
         extern volatile u32 nova_card_events; recipe_card_seen = nova_card_events;
@@ -572,6 +632,7 @@ int feat_recipe_commit(int slot)
         recipe_msg_set("Recipe changed; select it again"); return RECIPE_E_CHANGED;
     }
     recipe_restore_vars();
+    config was = cfg; int was_op = ui_lut_strength, was_adj[3] = { film_wb_on, wb_shift_ab, wb_shift_gm }, base = now.lut_kind == 2 ? feat_lut_base(now.lut_idx - 1) : -1;
     if (!recipe_apply_candidate(&now)) {
         recipe_preview_state = RECIPE_PREV_FAILED; recipe_preview_slot = -1; recipe_msg_set("Could not load this recipe: its film or LUT file is missing or damaged"); return RECIPE_E_APPLY;
     }
@@ -585,6 +646,12 @@ int feat_recipe_commit(int slot)
         recipe_restore_bak(); recipe_preview_state = RECIPE_PREV_FAILED; recipe_preview_slot = -1; recipe_msg_set("Recipe application did not match; original look restored"); return RECIPE_E_APPLY;
     }
     p_memcpy(&recipe_slots[slot], &now, sizeof now);
+    { config c = cfg; int op = ui_lut_strength, a[3] = { film_wb_on, wb_shift_ab, wb_shift_gm };   /* it is in use now: remember the look from before */
+      cfg = was; ui_lut_strength = was_op; film_wb_on = was_adj[0]; wb_shift_ab = was_adj[1]; wb_shift_gm = was_adj[2];
+      if (rb[RB_SLOT] && rb_rlut[0] && now.lut_kind == 2 && rb[RB_RBASE] >= 0) { char id[CARD_ID_LEN]; rb_id(now.lut_idx, id); if (same_name(id, rb_rlut)) base = rb[RB_RBASE]; else rb_base_back(); } else if (rb[RB_SLOT]) rb_base_back();
+      if (!rb[RB_SLOT] && was_applied >= 0) { rb_neutral(); rb_used(&recipe_slots[was_applied], was_applied, -1); }
+      rb_before(); rb_used(&now, slot, base);
+      cfg = c; ui_lut_strength = op; film_wb_on = a[0]; wb_shift_ab = a[1]; wb_shift_gm = a[2]; }
     recipe_applied = slot;
     recipe_active = 0; recipe_pending_slot = -1; recipe_preview_slot = -1; recipe_preview_state = RECIPE_PREV_NONE; recipe_bypass = 0;
     cube_cache_reset();

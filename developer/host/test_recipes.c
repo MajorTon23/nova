@@ -39,6 +39,7 @@ static void run(int ms) { for (int i = 0; i < ms / 20; i++) { tick += 20; feat_r
 static void recipe(int slot, const char *film, const char *lut, const char *base, int op, const char *wb, const char *grain, const char *tone, const char *sat)
 { char b[600], p[40]; int n = sprintf(b, "NOVA-RECIPE/1\nname=Slot %d\nfilm=%s\nvariant=-\nstrength=70\nlut=%s\nbase=%s\nlut_opacity=%d\nfilm_wb=1\nwb=%s\ngrain=%s\ntone=%s\nsat=%s\nhue=0,0,0,5,0,0,0,0\n", slot, film, lut, base, op, wb, grain, tone, sat);
   n += sprintf(b + n, "crc32=%08X\n", rcp_crc32((u8 *)b, n)); sprintf(p, "a:\\NOVAREC\\R%d.NVR", slot); put(p, b, n); }
+static int L_sel_(void) { return feat_recipe_selected(); } static int recipe_mine_(int s) { return feat_recipe_in_use() == s + 1; }
 static void cube(const char *p, int good) { static char b[600000]; int n = sprintf(b, "LUT_3D_SIZE 9\n"); int lim = good ? 9 : 4; for (int z = 0; z < lim; z++) for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) n += sprintf(b + n, "%f %f %f\n", x / 8.0, y / 10.0, z / 9.0); put(p, b, n); }
 void pages_init(void);
 int main(int argc, char **argv)
@@ -73,6 +74,36 @@ int main(int argc, char **argv)
             else ck(feat_recipe_active(), "SET on a bad recipe does nothing"); }
         menu_close(); run(40);
     }
+    /* taking a recipe off: from every kind of look, with the row (SET), the AF key and the touch button's call, after a restart, over another recipe, after changes by hand */
+    for (int base = 0; base < 5; base++) for (int slot = 0; slot < 7; slot++) for (int way = 0; way < 6; way++) {
+        if (slot == 3 || slot == 4) continue;
+        feat_defaults(); s9_enabled = 0; rec = 0; hook_ok = gr_ok = 1; film_key = lut_loaded = -1; n_base = 0; auto_look = auto_lut = 0; grain_session = 1; recipe_applied = -1; gr_lv = 0;
+        if (base == 1) { cfg.look = f2; cfg.look_strength = 60; cfg.t_contrast = 20; } if (base == 2) { cfg.lut = 6; ui_lut_strength = 50; cfg.cm_s2 = 40; }
+        if (base == 3) { cfg.look = fp; cfg.grain = 3; } if (base == 4) { base_store("WARM.CUB", 1); cfg.lut = first_cube + 1; wb_shift_ab = 5; }
+        feat_apply_look(); grain_apply(); seen was = snapshot(); int g0 = gr_lv, fresh = 0;
+        #define USE(s) menu_recipe_open(); run(200); feat_recipe_select(s); run(200); if (recipe_mine_(s)) { menu_close(); fresh = 1; } else { menu_key(K_MENU, 0); run(60); } ck(!menu_is_open(), "applied")
+        USE(slot); if (fresh) continue; ck(feat_recipe_in_use() == slot + 1, "in use");
+        if (way == 1) { int o = slot == 1 ? 0 : 1; USE(o); ck(feat_recipe_in_use() == o + 1, "the second one is in use"); }
+        if (way == 2) { static char b[NOVA_SCRATCH]; int n = cfg_serialize(b); b[n] = 0; ck(n < SAV_BODY_MAX, "fits"); feat_defaults(); recipe_applied = -1; recipe_clear_slots(); n_base = 0; film_key = lut_loaded = -1; cfg_parse(b); feat_apply_look(); grain_session = 1; grain_apply(); }
+        if (way == 3) feat_looks_toggle(0);
+        if (way == 4) { cfg.look = f2; cfg.film_var = 0; cfg.lut = 9; cfg.t_contrast = 35; feat_apply_look(); }
+        menu_recipe_open(); run(200); ck(L_sel_() == feat_recipe_in_use() - 1, "the row in use is highlighted"); int io = feat_recipe_in_use() - 1;
+        if (way == 5) { feat_recipe_select(io == 0 ? 1 : 0); run(200); menu_key(K_AFAE, 0); } else menu_key(K_MENU, 0);
+        run(60); ck(!menu_is_open() && !feat_recipe_in_use() && !feat_recipe_active(), "taken off");
+        if (way == 3) { was.c.look = was.c.lut = 0; if (looks[0].name && !recipe_slots[slot].look && base != 0) was.c.look = cfg.look; }
+        seen e = snapshot(); e.c.g9_boot = was.c.g9_boot;
+        if (way < 3 || way == 5) { ck(eq(&e, &was), "exactly the look from before"); ck(gr_lv == g0, "and its grain"); if (base == 4) ck(feat_lut_base(first_cube) == 1, "and the LUT's base"); }
+        else { ck(!memcmp(&e.c.t_shadows, &was.c.t_shadows, sizeof(int)) && e.c.t_contrast == was.c.t_contrast && e.ab == was.ab && e.gm == was.gm && e.c.cm_s0 == was.c.cm_s0 && e.c.cm_s2 == was.c.cm_s2 && e.c.grain == was.c.grain, "nothing of the recipe stays");
+               if (way == 4) ck(cfg.look == f2 && cfg.lut == 9, "a film and LUT chosen by hand since stay"); }
+        menu_recipe_open(); run(200); ck(!feat_recipe_in_use() || recipe_matches_cfg(&recipe_slots[recipe_applied]), "nothing left to take off"); menu_close(); run(40);
+    }
+    /* applied by a build that did not remember: everything a recipe sets goes back to neutral; a damaged line; the files gone */
+    feat_defaults(); feat_apply_look(); grain_apply(); { seen z = snapshot(); menu_recipe_open(); run(200); feat_recipe_select(0); run(200); menu_key(K_MENU, 0); run(60); rb[RB_SLOT] = 0; menu_recipe_open(); run(200); ck(feat_recipe_in_use() == 1, "recognised by its values"); menu_key(K_MENU, 0); run(60);
+      seen e = snapshot(); e.c.g9_boot = z.c.g9_boot; ck(eq(&e, &z) && !gr_lv, "neutral"); }
+    { static const char *const BAD[] = { "1,2,3", "", "9999,1", "x", "1,,", "-3" }; for (int i = 0; i < 6; i++) { memset(rb, 0, sizeof rb); rb_get(BAD[i]); ck(!rb[RB_SLOT], "damaged line ignored"); } }
+    { static char keep[8][600]; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); menu_key(K_MENU, 0); run(60); for (int i = 0; i < 16; i++) if (strstr(card[i].name, "NOVAREC")) card[i].used = 2; for (int i = 0; i < 16; i++) if (card[i].used == 2) card[i].used = 0, card[i].name[31] = 'x';
+      menu_recipe_open(); run(200); ck(!feat_recipe_has_entries() && feat_recipe_in_use() == 1, "files gone, still in use"); menu_key(K_MENU, 0); run(60); ck(!feat_recipe_in_use() && !cfg.look && !cfg.t_contrast, "taken off without the file"); for (int i = 0; i < 16; i++) if (card[i].name[31] == 'x') card[i].used = 1, card[i].name[31] = 0; }
+    feat_defaults(); feat_apply_look(); recipe_applied = -1; feat_apply_look();
     /* refused hooks */
     feat_defaults(); s9_enabled = 0; feat_apply_look(); seen was = snapshot(); gr_ok = 0; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); ck(feat_recipe_commit(0) == RECIPE_E_APPLY, "grain hook refused: not applied"); { seen e = snapshot(); e.c.grain = was.c.grain; ck(eq(&e, &was), "grain hook refused: old look"); } menu_close();
     rec = 1; ck(menu_recipe_open() < 0 && !menu_is_open(), "not while recording"); rec = 0;

@@ -121,6 +121,7 @@ void feat_recipe_cancel(void);
 int  feat_recipe_active(void); int feat_recipe_bypass(void);
 int  feat_recipe_select(int slot);          /* highlight a slot: schedule preview or restore baseline on invalid/empty */
 void feat_recipe_set_bypass(int on);        /* live-preview off/on: restore the baseline or re-schedule the selected slot */
+int  feat_recipe_in_use(void); int feat_recipe_remove(void);   /* 1..8, 0 = none; take it off: the look from before it comes back */
 int  feat_recipe_commit(int slot);          /* revalidate and commit the previewed valid slot; restores baseline on failure */
 void feat_recipe_tick(u32 now, int menu_open);
 int  feat_recipe_selected(void);

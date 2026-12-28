@@ -1356,6 +1356,27 @@ void feat_screenshot(void)
 extern int og_uv; void og_uv_changed(void);
 extern int jpg_meta;
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
+/* The look from before the recipe in use (recipes.inc fills it when one is applied and "Remove" puts it back). Kept in
+ * NOVA.SAV, so a recipe can be taken off after a restart too. Older builds ignore the lines. */
+enum { RB_SLOT, RB_RLOOK, RB_RVAR, RB_RBASE, RB_LOOK, RB_VAR, RB_STR, RB_OP, RB_ADJ, RB_N = RB_ADJ + 27 };   /* RB_R*: what the recipe set */
+static short rb[RB_N];                                      /* rb[RB_SLOT]: 1..8, 0 = no recipe in use */
+static char rb_film[32], rb_lut[CARD_ID_LEN], rb_rlut[CARD_ID_LEN];   /* film and LUT before; the recipe's LUT */
+static char *rb_put(char *p)
+{
+    if (!rb[RB_SLOT]) return p;
+    p = s_cat_raw(p, "rcpback="); for (int i = 0; i < RB_N; i++) { if (i) *p++ = ','; p += fmt_int(p, rb[i]); } *p++ = '\n'; *p = 0;
+    if (rb_film[0]) { p = s_cat_raw(p, "rcpfilm="); p = s_cat_raw(p, rb_film); *p++ = '\n'; *p = 0; }
+    if (rb_lut[0]) { p = s_cat_raw(p, "rcplut="); p = s_cat_raw(p, rb_lut); *p++ = '\n'; *p = 0; }
+    if (rb_rlut[0]) { p = s_cat_raw(p, "rcpuse="); p = s_cat_raw(p, rb_rlut); *p++ = '\n'; *p = 0; }
+    return p;
+}
+static void rb_text(char *d, int n, const char *r) { int k = 0; for (; *r && *r != '\n' && *r != '\r' && k < n - 1; r++) d[k++] = *r; d[k] = 0; }
+static void rb_get(const char *r)                           /* all numbers there and small, or nothing */
+{
+    for (int i = 0; i < RB_N; i++) { int v = 0, neg = *r == '-', d = 0; r += neg; while (*r >= '0' && *r <= '9' && d < 5) { v = v * 10 + (*r++ - '0'); d++; }
+        if (!d || v > 999 || (i < RB_N - 1 ? *r++ != ',' : *r && *r != '\n' && *r != '\r')) { rb[RB_SLOT] = 0; return; } rb[i] = (short)(neg ? -v : v); }
+    if (rb[RB_SLOT] < 0 || rb[RB_SLOT] > 8) rb[RB_SLOT] = 0;
+}
 #define EXTRA_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
     X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) X(live_nd, live_nd, 0, 5, 0) X(live_nd_auto, live_nd_auto, 0, 1, 0) X(snap_on, snap_on, 0, 1, 0) X(snap_slot, snap_slot, 0, 5, 2) X(snap_hud, snap_hud, 0, 1, 1) X(snap_fullpress, snap_fullpress, 0, 1, 0) \
     X(cm_l0, cm_l[0], -50, 50, 0) X(cm_l1, cm_l[1], -50, 50, 0) X(cm_l2, cm_l[2], -50, 50, 0) X(cm_l3, cm_l[3], -50, 50, 0) \
@@ -1368,7 +1389,7 @@ void feat_defaults(void)
 {
     p_memset(&cfg, 0, sizeof cfg);
     p_memset(film_fav, 0, sizeof film_fav); film_fav0 = 0; n_lut_fav = 0; fav_known = 0; n_rec = 0;   /* favourites + recent start empty */
-    cfg.look_strength = 100; cfg.look_colour = 1; auto_look = auto_lut = 0; boot_comp_off = 0; byp_look = byp_lut = 0; stash_on = 0; cfg.opacity = 100; cfg.guide_color = 0; cfg.guide_dim = 2; cfg.hud = 1; cfg.splash = 3; cfg.sscan_hz = 5000;
+    cfg.look_strength = 100; cfg.look_colour = 1; auto_look = auto_lut = 0; boot_comp_off = 0; byp_look = byp_lut = 0; stash_on = 0; rb[RB_SLOT] = 0; rb_film[0] = rb_lut[0] = rb_rlut[0] = 0; cfg.opacity = 100; cfg.guide_color = 0; cfg.guide_dim = 2; cfg.hud = 1; cfg.splash = 3; cfg.sscan_hz = 5000;
     cfg.touch = 1;    /* touch pass (night 4): the touch hook is installed by default (not stored in NOVA.CFG); Interface > Touch control (menu_touch_on) only makes the menus ignore taps, the hook stays so nothing leaks to the camera */
     g9p_defaults();   /* G9P */
     p_memcpy(&cfg_def, &cfg, sizeof cfg);
@@ -1408,6 +1429,7 @@ static int cfg_serialize(char *buf)
           *p++ = '\n'; *p = 0; } }
     if (n_rec > 0) { p = s_cat_raw(p, "recent="); for (int i = 0; i < n_rec; i++) { if (i) *p++ = ','; p += fmt_int(p, look_to_file(rec_film[i])); } *p++ = '\n'; *p = 0; }
     for (int i = 0; i < n_base && p < buf + SAV_BODY_MAX - 600; i++) { p = s_cat_raw(p, "lutbase."); p = s_cat_raw(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
+    p = rb_put(p);                                                       /* at most 260 bytes: fits in the 600 kept free above */
     if (comp_off) p = put_kv(p, "lutcomp", 0);
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
     p = s_cat_raw(p, "end\n");
@@ -1634,6 +1656,10 @@ static void cfg_parse(char *buf)
             if (kl == 9 && keyeq(l, "open_gate", 9) && !bad && v == 2) { cfg.open_gate = 0; cfg.c24 = 4; }
             if (keyeq(l, "lookname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < (int)sizeof lookname - 1; r++) lookname[k++] = *r; lookname[k] = 0; }
             if (keyeq(l, "lutname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < 19; r++) lutname[k++] = *r; lutname[k] = 0; }
+            if (kl == 7 && keyeq(l, "rcpback", 7)) rb_get(e + 1);
+            if (kl == 7 && keyeq(l, "rcpfilm", 7)) rb_text(rb_film, sizeof rb_film, e + 1);
+            if (kl == 6 && keyeq(l, "rcplut", 6)) rb_text(rb_lut, sizeof rb_lut, e + 1);
+            if (kl == 6 && keyeq(l, "rcpuse", 6)) rb_text(rb_rlut, sizeof rb_rlut, e + 1);
             if (kl == 8 && keyeq(l, "favfilm0", 8)) { film_fav0 = (unsigned char)(v != 0); }
             if (kl == 7 && keyeq(l, "favfilm", 7)) { for (int i = 0; i < FILM_FAV_BYTES && e[1 + i * 2] > ' ' && e[2 + i * 2] > ' '; i++) film_fav[i] = (unsigned char)((hexv(e[1 + i * 2]) << 4) | hexv(e[2 + i * 2])); }
             if (kl == 6 && keyeq(l, "favlut", 6)) { n_lut_fav = 0; fav_known = 0; const char *r = e + 1;

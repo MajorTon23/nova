@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.19"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.20"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
@@ -455,7 +455,7 @@ static const item it_tools[] = {
  {"Screenshot", IT_ACTION, FL_EXP, IC_SCREENSHOT_MONITOR, 0, 0,0, 0,0,0,0, act_shot, 0, "Save the screen overlay to the card as a BMP", 0},
 #endif
  {"NOVA settings", IT_INFO, FL_LIVE, IC_SAVE, 0, 0,0, 0,0,0,0, 0, 0, "Saved automatically to NOVA.SAV on the card, in two copies (shortly after a change, once the menu is closed), and read at start-up", inf_cfg},
- {"Recipes", IT_ACTION, FL_NEW, IC_SD_CARD, 0, 0,0, 0,0,0,0, act_recipes, 0, "Looks from NOVAREC/R1.NVR to R8.NVR, previewed live. Also a NOVA Fn function: Recipe picker", 0},
+ {"Recipes", IT_ACTION, FL_NEW, IC_SD_CARD, 0, 0,0, 0,0,0,0, act_recipes, 0, "Looks from NOVAREC/R1.NVR to R8.NVR, previewed live. SET on the one in use removes it. Also a NOVA Fn function", 0},
  {"Film name in JPEG", IT_TOGGLE, FL_NEW, IC_SAVE, &jpg_meta, 0,0, 0,0,0,0, 0, 0, "Adds film, LUT and grain names to each JPEG (XMP) 4 seconds after the last shot. The picture is untouched", 0},
  {"Reset NOVA settings", IT_ACTION, FL_DANGER, IC_RESTART_ALT, 0, 0,0, 0,0,0,0, act_reset, 0, "Every NOVA setting back to its default and switched off", 0},
  {"USB webcam", IT_TOGGLE, FL_EXP, IC_USB, &ucam_ui_on, 0,0, 0,0,0,0, act_webcam, 0, "Streams the camera picture over USB to the GX80 Webcam app on the PC", 0},

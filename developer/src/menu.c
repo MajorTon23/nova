@@ -778,7 +778,7 @@ static void key_home(u32 k)
     if (k & K_MENU) { if (home_ft) push(SC_PAGE, SECT_FINETUNE, 0); else open_section(L.sel); }
     if (k & K_AFAE) {
         int r = feat_looks_toggle(1);
-        if (r >= 0) { lp_idx = -2; menu_toast(r ? "Film & LUT restored" : "Film & LUT unloaded", 1400); }
+        if (r >= 0) { lp_idx = -2; menu_toast(r ? "Film & LUT restored" : feat_recipe_in_use() ? "Film & LUT unloaded. To take the recipe off: Tools > Recipes" : "Film & LUT unloaded", feat_recipe_in_use() ? 2600 : 1400); }
         else menu_toast("No film or LUT loaded", 1200);
     }
 }
@@ -816,10 +816,18 @@ static void recipe_step(int d, int inspect)
         return;
     }
 }
+static void recipe_remove(void)
+{
+    if (!feat_recipe_in_use()) { menu_toast("No recipe in use", 1200); return; }
+    int r = feat_recipe_remove(); const char *m = feat_recipe_message(); lp_idx = -2;
+    if (r == RECIPE_E_OK) { menu_close(); feat_note(m, 2200); } else menu_toast(m, 2000);
+}
+static int recipe_mine(int slot) { return feat_recipe_in_use() == slot + 1; }   /* the row that is in use: SET takes it off */
 static void recipe_activate(void)
 {
     int slot = clampi(L.sel, 0, NOVA_RECIPES - 1);
     int st = feat_recipe_slot_status(slot);
+    if (recipe_mine(slot) || !feat_recipe_has_entries()) { recipe_remove(); return; }
     if (st != RECIPE_ST_VALID || feat_recipe_preview_state() == RECIPE_PREV_PENDING) return;
     if (feat_recipe_preview_state() != RECIPE_PREV_APPLIED) { feat_recipe_select(slot); return; }
     char nm[25]; const char *sn = feat_recipe_slot_name(slot); int i = 0; while (sn[i] && i < 24) { nm[i] = sn[i]; i++; } nm[i] = 0;
@@ -837,6 +845,7 @@ static void key_recipe(u32 k)
     if (k & (K_UP | K_LEFT)) recipe_step(-1, k & K_UP);
     if (k & (K_DOWN | K_RIGHT | K_DIAL)) recipe_step(1, k & K_DOWN);
     if (k & K_MENU) recipe_activate();
+    if (k & K_AFAE) recipe_remove();
 }
 static void peek_enter(void)
 {
@@ -861,7 +870,7 @@ static void key_peek(u32 k)
     if (k & (K_DISP | K_FN2)) { peek_exit(); return; }
     if (s == SC_RECIPE) {                                            /* PLAY: recipe / the look before the picker */
         if (k & (K_PLAY | K_AFAE)) feat_recipe_set_bypass(!feat_recipe_bypass());
-        else if (k & K_MENU) { if (feat_recipe_bypass()) peek_exit(); else recipe_activate(); }
+        else if (k & K_MENU) { if (feat_recipe_bypass() || recipe_mine(L.sel)) peek_exit(); else recipe_activate(); }
         else if (k & (K_LEFT | K_RIGHT | K_DIAL)) recipe_step(k & K_LEFT ? -1 : 1, 0);
         return; }
     if (k & K_MENU) {
@@ -1667,13 +1676,16 @@ static void draw_recipe(void)
     int slot = L.sel, st = feat_recipe_slot_status(slot), valid = st == RECIPE_ST_VALID;
     int ps = feat_recipe_preview_state(), ready = ps == RECIPE_PREV_APPLIED;
     int pid = pressed_id(), entries = feat_recipe_has_entries(), diagnostics = 0;
-    const char *action = !valid || ps == RECIPE_PREV_PENDING ? 0 : ready ? "Apply" : "Retry preview";
+    int mine = recipe_mine(slot);
+    const char *action = mine ? "Remove" : !valid || ps == RECIPE_PREV_PENDING ? 0 : ready ? "Apply" : "Retry preview";
     can_backdrop();
     ui_topbar("Recipes", 1, 0, 0, pid, valid);
     if (!entries) {
         g_textb_cfit(&F_LG, 360, 172, "No recipes on this card", C_TEXT, 0, 620);
         g_textb_cfit(&F_MD, 360, 224, "Copy recipe files to the NOVAREC folder of the card.", C_TEXT2, 0, 640);
-        g_textb_cfit(&F_MDB, 360, 320, "NOVAREC/R1.NVR  ...  R8.NVR", C_ACCENT, 0, 620);
+        g_textb_cfit(&F_MDB, 360, 296, "NOVAREC/R1.NVR  ...  R8.NVR", C_ACCENT, 0, 620);
+        action = feat_recipe_in_use() ? "Remove recipe" : 0;             /* the files are gone, the look is still there */
+        if (action) { ui_hit(220, 334, 280, 72, HT(T_RECIPE_OK, 0), 0); ui_button(230, 344, 260, 52, action, 1, 0, pid == HT(T_RECIPE_OK, 0)); }
     } else {
         for (int i = 0; i < NOVA_RECIPES; i++) {
             int y = row_y(i), h = L.h[i], cy = y + h / 2, sel = i == slot;
@@ -1687,7 +1699,7 @@ static void draw_recipe(void)
             char label[] = "R1"; label[1] += i;
             g_textb(&F_MDB, P_X + 18, cy + 7, label, sel ? C_ACCENT : empty ? C_TEXT3 : C_TEXT2, 0);
             const char *name = feat_recipe_slot_name(i);
-            const char *badge = ok ? (feat_recipe_applied_slot() == i ? "APPLIED" : 0) :
+            const char *badge = ok ? (feat_recipe_applied_slot() == i ? "APPLIED" : recipe_mine(i) ? "CHANGED" : 0) :
                                 empty ? 0 : state == RECIPE_ST_BUSY ? "BUSY" : "CHECK";
             g_textb_fit(&F_MDB, P_X + 72, cy + 7, empty ? "Empty" : name[0] ? name : "Cannot load",
                         empty ? C_TEXT3 : sel ? C_TEXT : C_TEXT2, 0, P_W - (badge ? 172 : 92));
@@ -1700,7 +1712,7 @@ static void draw_recipe(void)
         char label[] = "R1"; label[1] += slot;
         g_textb(&F_LG, x, y + 38, label, C_ACCENT, 0);
         if (valid) {
-            const char *status = ready ? "Preview" : ps == RECIPE_PREV_PENDING ? "Loading..." : "Not applied";
+            const char *status = mine ? (feat_recipe_applied_slot() == slot ? "In use" : "Changed") : ready ? "Preview" : ps == RECIPE_PREV_PENDING ? "Loading..." : "Not applied";
             g_textb_fit(&F_SM, x + 54, y + 36, status, ready ? C_ACCENT : C_TEXT2, 0, w - 54);
             if (ready || ps == RECIPE_PREV_PENDING) {
                 int film = feat_recipe_slot_look(slot), lut = feat_recipe_slot_lut_kind(slot);
@@ -1716,7 +1728,7 @@ static void draw_recipe(void)
                 if (lut) g_textb_fit(&F_SM, x, y + 260, lut == 1 ? "Built-in" :
                     feat_recipe_slot_base(slot) ? "Card · V-Log base" : "Card · Camera base", C_TEXT2, 0, w);
             } else ui_wrap(&F_SM, feat_recipe_message(), x, y + 82, w, 22, C_TEXT, 0, 7);
-            if (action) {
+            if (action && !mine) {
                 ui_hit(PV_X + 8, by - 10, PV_W - 16, 72, HT(T_RECIPE_OK, 0), 0);
                 ui_button(x, by, w, 52, action, 1, 0, pid == HT(T_RECIPE_OK, 0));
             }
@@ -1725,14 +1737,16 @@ static void draw_recipe(void)
                 st == RECIPE_ST_BUSY ? "Card busy" : "Cannot load", C_TEXT, 0, w);
             ui_wrap(&F_SM, feat_recipe_slot_error(slot), x, y + 114, w, 21, C_TEXT2, 0, 5);
             ui_wrap(&F_SM, st == RECIPE_ST_BUSY ? "Reopen Recipes when the card is ready." :
-                "Check the card and copy this recipe again.", x, y + 244, w, 21, C_TEXT, 0, 5);
+                "Check the card and copy this recipe again.", x, y + 244, w, 21, C_TEXT, 0, 3);
         }
+        if (mine) { ui_hit(PV_X + 8, by - 10, PV_W - 16, 72, HT(T_RECIPE_OK, 0), 0); ui_button(x, by, w, 52, action, 1, 0, pid == HT(T_RECIPE_OK, 0)); }
     }
     if (!touch_mode) {
-        hint h[5]; int n = 0;
+        hint h[6]; int n = 0;
         if (entries) h[n++] = (hint){ "<>", "Select", K_RIGHT };
         if (diagnostics && feat_recipe_valid_count()) h[n++] = (hint){ "^v", "Inspect", K_DOWN };
-        if (action) h[n++] = (hint){ "SET", ready ? "Apply" : "Retry", K_MENU };
+        if (action) h[n++] = (hint){ "SET", mine || !entries ? "Remove" : ready ? "Apply" : "Retry", K_MENU };
+        if (feat_recipe_in_use() && !mine && entries) h[n++] = (hint){ "AF", "Remove", K_AFAE };
         if (valid) h[n++] = (hint){ "DISP", "Peek", K_DISP };
         h[n++] = (hint){ "Fn2", "Back", K_FN2 };
         ui_hints(h, n);
