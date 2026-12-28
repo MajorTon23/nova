@@ -41,7 +41,7 @@ int fs_find(void *v, void *sp, int *h, void *arr, int *found, u32 lim, int *h2)
 }
 void pages_init(void); void pages_luts_changed(void);
 static void rescan(void) { luts_rescan_card(); pages_luts_changed(); }
-static int find(const char *n) { return lut_find(n); }
+static int find(const char *n) { return lut_find(0, n); }
 static void idle(int n) { while (n--) { tick += 2000; cube_cache_step(); } }
 static int sorted(void) { for (int i = 1; i < n_cubes; i++) if (clut[i].dir == clut[i - 1].dir && ci_cmp(clut[i - 1].stem, clut[i].stem) > 0) return 0; return 1; }
 static int cached(const char *n) { int f = find(n), c = card_at(f - 1); return c >= 0 && cc_find(c) >= 0; }
@@ -78,6 +78,19 @@ int main(void)
     ck(n_cubes == 5, "only the .CUB files"); ck(feat_lut_error(find("SHORT") - 1) == 6 && feat_lut_error(find("TEXT") - 1) == 3 && !feat_lut_error(find("GOOD") - 1), "bad ones marked"); ck(cached("GOOD") && cached("VL"), "good ones converted"); ck(feat_lut_base(find("VL") - 1) == 1 && !feat_lut_base(find("GOOD") - 1), "V-Log title"); ck(find("A__B") > 0, "separators in names");
     feat_lut_select(find("SHORT")); ck(cfg.lut == 0, "a bad file is refused"); reads = 0; idle(9); ck(reads == 0, "and not tried for ever"); mf *f = &fs[1]; free(f->d); f->d = mk(3, 0, &f->len); f->t++; rescan(); idle(5); ck(!feat_lut_error(find("SHORT") - 1) && cached("SHORT"), "repaired file: usable again");
     u8 pv[2187]; put(97); rescan(); cube_cache_reset(); reads = 0; ck(feat_lut_preview(first_cube + 5, pv) < 0 && reads == 0, "a preview never reads"); 
+    /* folders: categories, sorted, one level, names saved with the folder */
+    wipe(); cfg.lut = 0; feat_defaults(); n_base = 0; add("", "WARM.CUB", 0); add("", "COLD.CUB", 0); rescan(); feat_lut_select(find("WARM")); fav_lut_toggle(find("COLD") - 1); feat_lut_set_base(find("COLD") - 1, 1); static char old_sv[16384]; cfg_serialize(old_sv);
+    strcpy(fs[0].dir, "FILM"); strcpy(fs[1].dir, "BW"); addir("FILM", 0x10); addir("BW", 0x10); addir("EMPTY", 0x10); addir("HID", 0x12); addir("A.B", 0x10); add("BW", "WARM.CUB", 0); add("BW", "ZED.CUB", 0); add("A.B", "NO.CUB", 0); add("HID", "NO.CUB", 0); add("", "ROOT.CUB", 0);
+    rescan(); ck(n_dirs == 3 && !strcmp(card_dir[0], "BW") && !strcmp(card_dir[2], "FILM"), "folders, sorted"); ck(n_cubes == 5 && !clut[0].dir && clut[1].dir == 1 && clut[4].dir == 3 && sorted(), "loose files first, then folder by folder");
+    for (int i = 0; i < n_cubes; i++) ck(table_ok(first_cube + i), "table of the file in its folder"); ck(find("FILM\\WARM") && find("BW\\WARM") && find("FILM\\WARM") != find("BW\\WARM"), "the same name in two folders");
+    feat_defaults(); n_base = 0; cfg_parse(old_sv); { char id[CARD_ID_LEN]; lut_id(cfg.lut - 1, id); ck(cfg.lut > 0 && !strcmp(lut_nm(cfg.lut - 1), "WARM"), "a name saved before the move is found"); } ck(fav_lut(find("BW\\COLD") - 1) && feat_lut_base(find("BW\\COLD") - 1) == 1, "favourite and base too"); ck(fav_lut_count() == 1, "one favourite");
+    fav_lut_toggle(find("BW\\COLD") - 1); ck(!fav_lut_count(), "and can be removed"); feat_lut_select(find("FILM\\WARM")); fav_lut_toggle(find("BW\\WARM") - 1); ck(fav_lut(find("BW\\WARM") - 1) && !fav_lut(find("FILM\\WARM") - 1), "a favourite is one file"); feat_lut_set_base(find("BW\\ZED") - 1, 1);
+    static char sv2[16384]; cfg_serialize(sv2); ck(strstr(sv2, "lutname=FILM\\WARM\n") && strstr(sv2, "favlut=BW\\WARM\n") && strstr(sv2, "lutbase.BW\\ZED.CUB=1\n"), "saved with the folder"); feat_defaults(); n_base = 0; cfg_parse(sv2); ck(cfg.lut == find("FILM\\WARM") && fav_lut(find("BW\\WARM") - 1) && feat_lut_base(find("BW\\ZED") - 1) == 1, "and read back");
+    add("", "ZED.CUB", 0); rescan(); n_base = 0; base_store("ZED.CUB", 1); ck(feat_lut_base(find("ZED") - 1) == 1 && feat_lut_base(find("BW\\ZED") - 1) == 0, "the loose file keeps its own base");
+    add("BW", "SOLO.CUB", 0); rescan(); feat_lut_select(find("BW\\SOLO")); strcpy(fs[nfs - 1].dir, "FILM"); rescan(); ck(cfg.lut == find("FILM\\SOLO") && cfg.lut, "moved to another folder: follows"); feat_lut_select(find("FILM\\WARM")); strcpy(fs[0].dir, "NONE"); add("EMPTY", "WARM.CUB", 0); rescan(); ck(cfg.lut == 0, "two candidates: off, not a guess");
+    wipe(); for (int i = 0; i < 30; i++) { char b[14]; sprintf(b, "D%02d", 29 - i); addir(b, 0x10); for (int k = 0; k < 10; k++) { char f[14]; sprintf(f, "L%02d%d.CUB", i, k); add(b, f, 0); } } rescan(); ck(n_dirs == 24 && feat_lut_dirs_over() == 6 && n_cubes == 240 && !feat_lut_over(), "30 folders"); only_array = 1; rescan(); ck(n_dirs == 24 && n_cubes == 240, "30 folders, array form"); only_array = 0;
+    wipe(); addir("AAAAAAAA", 0x10); add("AAAAAAAA", "BBBBBBBB.CUB", 0); rescan(); feat_lut_select(first_cube + 1); feat_lut_set_base(first_cube, 1); cfg_serialize(sv2); feat_defaults(); n_base = 0; cfg_parse(sv2); ck(cfg.lut == first_cube + 1 && feat_lut_base(first_cube) == 1 && table_ok(first_cube), "longest names");
+    wipe(); srand(5); for (int i = 0; i < 300; i++) { char d[14], b[14]; sprintf(d, "G%d", i % 9); sprintf(b, "%c%d.CUB", 'A' + i % 26, i); add(d, b, i % 17 == 3 ? 1 : 0); } for (int i = 0; i < 9; i++) { char d[14]; sprintf(d, "g%d", i); addir(d, 0x10); } rescan(); ck(n_cubes == 255 && feat_lut_over() == 45 && sorted(), "300 files in 9 folders"); idle(60); ck(!cube_cache_pending(), "settles");
 #ifdef TEST_MORE
 #include "test_cards_more.inc"
 #endif

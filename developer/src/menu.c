@@ -279,26 +279,30 @@ static void build_view(frame *f)
         if (it->type == IT_INT && it->val && !is_wide_int(it)) knob[i].x = knob_of(it); }
     list_layout(nvr, P_X, P_W, LIST_Y, LIST_H);
 }
-static int lut_cat_count(int cat)
-{
-    if (cat == -2) return fav_lut_count();
-    int n = 0;
-    for (int i = 0; i < n_luts; i++) n += (cat == -1 ? feat_lut_group(i) == LUT_GROUP_CARD : feat_lut_group(i) == cat);
-    return n;
-}
+/* categories: -2 favourites, -1 the card (LUTS itself and .GX3 files), 0.. the pack's groups, CAT_DIR + d the folders of a:\LUTS */
+#define CAT_DIR 100
 static int lut_in_cat(int i, int cat)
 {
     if (cat == -2) return fav_lut(i);
-    if (cat == -1) return feat_lut_group(i) == LUT_GROUP_CARD;
+    if (cat == -1) return feat_lut_group(i) == LUT_GROUP_CARD && !feat_lut_dir(i);
+    if (cat > CAT_DIR) return feat_lut_dir(i) == cat - CAT_DIR;
     return feat_lut_group(i) == cat;
 }
+static int lut_cat_count(int cat)
+{
+    if (cat == -2) return fav_lut_count();
+    int n = 0; for (int i = 0; i < n_luts; i++) n += lut_in_cat(i, cat); return n;
+}
+static const char *lut_cat_name(int cat) { return cat == -2 ? tr("Favourites") : cat == -1 ? tr("On the card") : cat > CAT_DIR ? feat_lut_dir_name(cat - CAT_DIR) : tr(LUT_GROUP[cat]); }
 static void build_lut_cat(void)                         /* category page: Settings at the top, then Favourites, On the card, each built-in group */
 {
     int n = 0;
     lr_kind[n] = LR_CATSET; lr_val[n] = 0; n++;         /* Settings pinned to the top */
     lr_kind[n] = LR_CAT; lr_val[n] = -2; n++;           /* Favourites (always shown, so it is clear where favourites live) */
     if (lut_cat_count(-1) > 0) { lr_kind[n] = LR_CAT; lr_val[n] = -1; n++; }
+    for (int d = CAT_DIR + 1; d <= CAT_DIR + feat_lut_dirs(); d++) if (lut_cat_count(d) > 0) { lr_kind[n] = LR_CAT; lr_val[n] = (short)d; n++; }
     for (int g = 0; g < N_LUT_GROUPS; g++) if (g != LUT_GROUP_CARD && lut_cat_count(g) > 0) { lr_kind[n] = LR_CAT; lr_val[n] = (short)g; n++; }
+    if (feat_lut_dirs_over()) { lr_kind[n] = LR_HEADER; lr_val[n] = -4; n++; }
     if (feat_lut_over()) { lr_kind[n] = LR_HEADER; lr_val[n] = -3; n++; }       /* more files than the list holds: say how many */
     nlr = n;
 }
@@ -319,6 +323,7 @@ static void build_lut(void)
 {
     lut_mode_item = 0;
     if (looks_tab >= 0) { const page *p = g_tabs[looks_tab]; for (int i = 0; i < p->n; i++) if (p->items[i].type == IT_CHOICE && s_has(p->items[i].label, "LUT")) lut_mode_item = &p->items[i]; }
+    if (lut_level && lut_cat - CAT_DIR > feat_lut_dirs()) { lut_level = 0; lut_cat = -1; }     /* the folder went away */
     if (lut_level == 0) build_lut_cat(); else if (lut_level == 2) build_lut_set(); else build_lut_list();
     for (int i = 0; i < nlr; i++) L.h[i] = lr_kind[i] == LR_HEADER ? HDR_H : lr_kind[i] == LR_LUT ? LROW_H : ROW_H;
     list_layout(nlr, P_X, P_W, LIST_Y, LIST_H);
@@ -1390,13 +1395,14 @@ static void draw_home(void)
     if (!touch_mode) { hint h[] = { { "<>", "Move", K_RIGHT }, { "^v", "Move", K_DOWN }, { "SET", "Open", K_MENU }, { "AF", (cfg.look || cfg.lut) ? "Unload" : (feat_looks_can_restore() ? "Restore" : "Unload"), K_AFAE }, { "Fn2", "Close", K_FN2 }, { "DISP", "Peek", K_DISP } }; ui_hints(h, 6); }
 }
 /* ---------------------------------------------------------------- Live LUT */
-static const char *lut_src(int i) { return feat_lut_group(i) >= N_LUT_GROUPS - 1 ? "Card" : LUT_GROUP[feat_lut_group(i)]; }
+static const char *lut_src(int i) { return feat_lut_dir(i) ? feat_lut_dir_name(feat_lut_dir(i)) : feat_lut_group(i) >= N_LUT_GROUPS - 1 ? "Card" : LUT_GROUP[feat_lut_group(i)]; }
 static void lrow(int i, int y, int sel)
 {
     int h = L.h[i], rx = P_X + P_W - 18, lx = P_X + 20, cy = y + h / 2; char b[48], c[24];
     u32 lc = sel ? C_TEXT : ui_gray(205);
     switch (lr_kind[i]) {
-    case LR_HEADER: { int g = lr_val[i]; if (g == -3) { header_row("More on the card, not shown", y, feat_lut_over()); return; } const char *lbl = g == -2 ? "Favourites" : g == -1 ? "On the card" : LUT_GROUP[g]; header_row(lbl, y, lut_cat_count(g)); return; }
+    case LR_HEADER: { int g = lr_val[i]; if (g == -3) { header_row("More on the card, not shown", y, feat_lut_over()); return; }
+        if (g == -4) { header_row("More folders, not shown", y, feat_lut_dirs_over()); return; } header_row(lut_cat_name(g), y, lut_cat_count(g)); return; }
     case LR_BASE: { int card = cfg.lut > 0 && feat_lut_is_card(cfg.lut - 1); const char *v = card ? (feat_lut_base(cfg.lut - 1) ? "V-Log L" : "Camera style") : "Rec.709";
         g_textb(&F_ROW, lx, cy - 2, "Input base", lc, 0); g_textb(&F_XS, lx, cy + 22, card ? "OF THE ACTIVE CARD LUT" : "BUILT-IN: CAMERA STYLE", C_TEXT3, 24);
         if (card) value_pill(rx, cy, v, sel); else g_textb_r(&F_MDB, rx, cy + 7, v, C_TEXT3, 0); break; }
@@ -1415,10 +1421,10 @@ static void lrow(int i, int y, int sel)
         upper(b, lut_src(k), sizeof b); s_cat(b, feat_lut_error(k) ? "  ·  NOT USABLE" : feat_lut_base(k) ? "  ·  V-LOG" : "  ·  709"); g_textb(&F_XS, lx, cy + 22, b, C_TEXT3, 24);
         if (on) { g_rrect(rx - 56, cy - 15, 56, 30, 15, C_ACCENT); g_textb_c(&F_XS, rx - 28, cy + 5, "ON", ui_gray(14), 24); }
         if (fav_lut(k)) icon_at(IC_STAR, P_X + P_W - 86, cy, C_ACCENT); break; }
-    case LR_CAT: { int cat = lr_val[i]; const char *nm = cat == -2 ? "Favourites" : cat == -1 ? "On the card" : LUT_GROUP[cat];
-        int ic = cat == -2 ? IC_STAR : cat == -1 ? IC_SD_CARD : IC_LAYERS;
+    case LR_CAT: { int cat = lr_val[i]; const char *nm = lut_cat_name(cat);
+        int ic = cat == -2 ? IC_STAR : cat == -1 ? IC_SD_CARD : cat > CAT_DIR ? IC_FOLDER : IC_LAYERS;
         icon_at(ic, lx + 16, cy, sel ? C_ACCENT : C_TEXT2);
-        label_fit(lx + 46, cy + 8, tr(nm), lc, rx - 92 - (lx + 46));
+        label_fit(lx + 46, cy + 8, nm, lc, rx - 92 - (lx + 46));
         fmt_int(c, lut_cat_count(cat)); g_textb_r(&F_MDB, rx - 26, cy + 7, c, C_TEXT3, 0);
         chev(rx - 4, cy, sel ? C_ACCENT : C_TEXT3); return; }
     case LR_CATSET: { g_textb(&F_ROW, lx, cy - 2, "Settings", lc, 0); g_textb(&F_XS, lx, cy + 22, "OFF, OPACITY, INPUT BASE", C_TEXT3, 24);
@@ -1450,7 +1456,7 @@ static void preview_lut(void)
 static void draw_lut(void)
 {
     list_fit();
-    const char *title = lut_level == 0 ? "Live LUT" : lut_level == 2 ? "LUT settings" : (lut_cat == -2 ? "Favourites" : lut_cat == -1 ? "On the card" : LUT_GROUP[lut_cat]);
+    const char *title = lut_level == 0 ? "Live LUT" : lut_level == 2 ? "LUT settings" : lut_cat_name(lut_cat);
     can_backdrop(); status(title);
     g_rrect(PV_X, PV_Y, PV_W, PV_H, 16, C_CARD); g_clip(PV_X, PV_Y, PV_W, PV_H); preview_lut(); g_noclip();
     draw_list_rows(lrow, lut_scrub);

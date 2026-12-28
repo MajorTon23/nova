@@ -714,12 +714,18 @@ void fav_film_toggle(int idx) { if (idx == 0) { film_fav0 ^= 1; return; } idx = 
 static int lut_same(const char *a, const char *b) { for (int i = 0; i < 19; i++) { if (a[i] != b[i]) return 0; if (!a[i]) return 1; } return 1; }
 #include "cube.h"
 #include "cardlut.inc"
-static int fav_same(int k, int idx) { char id[CARD_ID_LEN]; lut_id(idx, id); return lut_same(lut_fav[k], id); }
+static short fav_at[MAX_LUT_FAV]; static int fav_known;     /* which file of the card each favourite is (1-based, 0 = none); fav_known = 0: look again */
+static int fav_same(int k, int idx)
+{
+    if (card_at(idx) < 0) return lut_same(lut_fav[k], lut_nm(idx));
+    if (!fav_known) { fav_known = 1; for (int i = 0; i < n_lut_fav; i++) fav_at[i] = (short)lut_find(first_cube, lut_fav[i]); }
+    return fav_at[k] == idx + 1;
+}
 static int card_fav(int c) { for (int i = 0; i < n_lut_fav; i++) if (fav_same(i, first_cube + c)) return 1; return 0; }
 int fav_lut(int lutidx) { if (lutidx < 0 || lutidx >= n_luts) return 0; for (int i = 0; i < n_lut_fav; i++) if (fav_same(i, lutidx)) return 1; return 0; }
 void fav_lut_toggle(int lutidx) { if (lutidx < 0 || lutidx >= n_luts) return; cc_dirty = 1;
-    for (int i = 0; i < n_lut_fav; i++) if (fav_same(i, lutidx)) { for (int j = i; j < n_lut_fav - 1; j++) for (int c = 0; c < 20; c++) lut_fav[j][c] = lut_fav[j + 1][c]; n_lut_fav--; return; }
-    if (n_lut_fav < MAX_LUT_FAV) lut_id(lutidx, lut_fav[n_lut_fav++]); }
+    for (int i = 0; i < n_lut_fav; i++) if (fav_same(i, lutidx)) { for (int j = i; j < n_lut_fav - 1; j++) for (int c = 0; c < 20; c++) lut_fav[j][c] = lut_fav[j + 1][c]; n_lut_fav--; fav_known = 0; return; }
+    if (n_lut_fav < MAX_LUT_FAV) lut_id(lutidx, lut_fav[n_lut_fav++]); fav_known = 0; }
 int fav_lut_count(void) { return n_lut_fav; }
 /* ---- recently loaded films (RECENT shelf), persisted in NOVA.CFG ---- */
 #define MAX_RECENT 8
@@ -821,7 +827,7 @@ static void luts_scan_card(void)
         p_fclose();
     }
     for (int i = first_gx3; i < n_luts; i++) lut_entry_check(i);
-    first_cube = n_luts; card_scan(); n_luts += n_cubes; cc_want = -1; cc_dirty = 1;
+    first_cube = n_luts; card_scan(); n_luts += n_cubes; cc_want = -1; cc_dirty = 1; fav_known = 0;
 }
 static int look_stash, stash_on, lut_before, byp_lut; static int lut_vbase(void);
 static void luts_rescan_card(void)                /* the numbers may move: the LUTs in use are found again by name; a changed file is read again */
@@ -830,7 +836,7 @@ static void luts_rescan_card(void)                /* the numbers may move: the L
     for (int i = 0; i < 3; i++) { id[i][0] = 0; if (*v[i] > first_gx3 && *v[i] <= n_luts) lut_id(*v[i] - 1, id[i]); }
     int sel = id[0][0], loaded = lut_loaded == was - 1; if (lut_loaded >= first_gx3) lut_loaded = -1;
     luts_scan_card();
-    for (int i = 0; i < 3; i++) if (id[i][0]) *v[i] = lut_find_from(first_gx3, id[i]);
+    for (int i = 0; i < 3; i++) if (id[i][0]) *v[i] = lut_find(first_gx3, id[i]);
     if (!sel) return;
     c = card_at(cfg.lut - 1); if (cfg.lut && loaded && key && c >= 0 && clut[c].key == key) { lut_loaded = cfg.lut - 1; return; }
     if (!cfg.lut && vb && stash_on) { cfg.look = look_stash; stash_on = 0; }
@@ -947,6 +953,10 @@ int feat_lut_base(int idx)                       /* 1 = V-Log L, 0 = camera styl
     if (!feat_lut_is_card(idx)) return 0;
     char n[CARD_KEY_LEN]; card_name(idx, n);
     for (int i = 0; i < n_base; i++) if (name_eq(base_name[i], n)) return base_val[i];
+    if (feat_lut_dir(idx)) {                      /* saved while the file was in LUTS itself */
+        const char *q = n; while (*q != '\\') q++; q++; int k = 0; char s[CARD_ID_LEN]; for (; q[k] != '.' || q[k + 4]; k++) s[k] = q[k]; s[k] = 0;
+        if (!lut_find_from(first_cube, s)) for (int i = 0; i < n_base; i++) if (name_eq(base_name[i], q)) return base_val[i];
+    }
     return card_vlog_hint(idx, n);                /* b24: default = camera style unless the name / TITLE says V-Log */
 }
 static void base_store(const char *n, int v)
@@ -1351,7 +1361,7 @@ static config cfg_def;                                    /* the defaults, for o
 void feat_defaults(void)
 {
     p_memset(&cfg, 0, sizeof cfg);
-    p_memset(film_fav, 0, sizeof film_fav); film_fav0 = 0; n_lut_fav = 0; n_rec = 0;   /* favourites + recent start empty */
+    p_memset(film_fav, 0, sizeof film_fav); film_fav0 = 0; n_lut_fav = 0; fav_known = 0; n_rec = 0;   /* favourites + recent start empty */
     cfg.look_strength = 100; cfg.look_colour = 1; auto_look = auto_lut = 0; boot_comp_off = 0; byp_look = byp_lut = 0; stash_on = 0; cfg.opacity = 100; cfg.guide_color = 0; cfg.guide_dim = 2; cfg.hud = 1; cfg.splash = 3; cfg.sscan_hz = 5000;
     cfg.touch = 1;    /* touch pass (night 4): the touch hook is installed by default (not stored in NOVA.CFG); Interface > Touch control (menu_touch_on) only makes the menus ignore taps, the hook stays so nothing leaks to the camera */
     g9p_defaults();   /* G9P */
@@ -1607,7 +1617,7 @@ static void cfg_parse(char *buf)
             if (keyeq(l, "lutname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < 19; r++) lutname[k++] = *r; lutname[k] = 0; }
             if (kl == 8 && keyeq(l, "favfilm0", 8)) { film_fav0 = (unsigned char)(v != 0); }
             if (kl == 7 && keyeq(l, "favfilm", 7)) { for (int i = 0; i < FILM_FAV_BYTES && e[1 + i * 2] > ' ' && e[2 + i * 2] > ' '; i++) film_fav[i] = (unsigned char)((hexv(e[1 + i * 2]) << 4) | hexv(e[2 + i * 2])); }
-            if (kl == 6 && keyeq(l, "favlut", 6)) { n_lut_fav = 0; const char *r = e + 1;
+            if (kl == 6 && keyeq(l, "favlut", 6)) { n_lut_fav = 0; fav_known = 0; const char *r = e + 1;
                 while (*r && *r != '\n' && *r != '\r' && n_lut_fav < MAX_LUT_FAV) { int k = 0; while (*r && *r != '|' && *r != '\n' && *r != '\r' && k < 19) lut_fav[n_lut_fav][k++] = *r++; lut_fav[n_lut_fav][k] = 0; n_lut_fav++; if (*r == '|') r++; } }
             if (kl == 6 && keyeq(l, "recent", 6)) { n_rec = 0; const char *r = e + 1;
                 while (*r && *r != '\n' && *r != '\r' && n_rec < MAX_RECENT) { int v = 0, d = 0; while (*r >= '0' && *r <= '9') { v = v * 10 + (*r++ - '0'); d++; } if (d && d < 5 && (v = look_from_file(v)) > 0) rec_film[n_rec++] = v; if (*r == ',') r++; else break; } }
@@ -1621,7 +1631,7 @@ static void cfg_parse(char *buf)
     if (cfg.open_film == cfg.open_combo + 1) cfg.open_film = 0;          /* a hand-edited file: one key opens one thing, NOVA first */
     if (cfg.open_lut == cfg.open_combo + 1 || cfg.open_lut == cfg.open_film) cfg.open_lut = 0;
     if (cfg.lut > 0 && lutname[0]) {                                     /* same LUT as before, wherever it is in today's list */
-        char id[CARD_ID_LEN]; if (cfg.lut <= n_luts) lut_id(cfg.lut - 1, id); if (cfg.lut > n_luts || !name19(id, lutname)) cfg.lut = lut_find(lutname);
+        char id[CARD_ID_LEN]; if (cfg.lut <= n_luts) lut_id(cfg.lut - 1, id); if (cfg.lut > n_luts || !name19(id, lutname)) cfg.lut = lut_find(0, lutname);
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
 }

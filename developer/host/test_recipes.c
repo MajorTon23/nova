@@ -76,5 +76,10 @@ int main(int argc, char **argv)
     /* refused hooks */
     feat_defaults(); s9_enabled = 0; feat_apply_look(); seen was = snapshot(); gr_ok = 0; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); ck(feat_recipe_commit(0) == RECIPE_E_APPLY, "grain hook refused: not applied"); { seen e = snapshot(); e.c.grain = was.c.grain; ck(eq(&e, &was), "grain hook refused: old look"); } menu_close();
     rec = 1; ck(menu_recipe_open() < 0 && !menu_is_open(), "not while recording"); rec = 0;
+    /* a card LUT by folder: exact, by its bare name after a move, two of the same name */
+    feat_recipe_cancel(); { recipe_slot r; n_dirs = 2; strcpy(card_dir[0], "BW"); strcpy(card_dir[1], "FILM"); clut[0].dir = 2; strcpy(clut[1].stem, "WARM"); clut[1].dir = 1;
+      static const struct { const char *n; int at; } W[] = { { "card:FILM\\WARM.CUB", 0 }, { "card:BW\\WARM.CUB", 1 }, { "card:WARM.CUB", -1 }, { "card:NONE\\WARM.CUB", -1 }, { "card:A\\B\\C.CUB", -1 }, { "card:\\WARM.CUB", -1 }, { "card:FILM\\.CUB", -1 }, { "card:LONGFOLDR\\WARM.CUB", -1 }, { "card:LONGNAMES.CUB", -1 } };
+      for (int i = 0; i < 9; i++) { recipe(1, "-", W[i].n, "camera", 50, "0,0", "0,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0"); recipe_read_slot(0, &r); ck(W[i].at < 0 ? r.status != RECIPE_ST_VALID : r.status == RECIPE_ST_VALID && r.lut_idx == first_cube + 1 + W[i].at, W[i].n); }
+      strcpy(clut[1].stem, "OTHER"); recipe(1, "-", "card:WARM.CUB", "camera", 50, "0,0", "0,0", "0,0,0,0,0,0", "0,0,0,0,0,0,0,0"); recipe_read_slot(0, &r); ck(r.status == RECIPE_ST_VALID && r.lut_idx == first_cube + 1, "moved into a folder: found by its name"); }
     printf("test_recipes: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

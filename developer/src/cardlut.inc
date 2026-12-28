@@ -2,28 +2,43 @@
  * The names used to share lut_name[] with the pack: 11 places, filled in directory order. They now have a list of their
  * own (16 bytes a file), read once per scan, sorted, and numbered after the pack, the built-in tables and the .GX3 files.
  * A file is known by its key: name + size + time of its last change. Converted tables are kept by key, so a file changed
- * on the PC under the same name is read again, and an unchanged one is not converted twice when the card comes back. */
+ * on the PC under the same name is read again, and an unchanged one is not converted twice when the card comes back.
+ * Every folder of a:\LUTS (one level, a name of up to 8 characters without a dot) is a category of the Live LUT list. Its
+ * files are saved as FOLDER\NAME; a saved name without folder still finds the file after it was moved into one. */
 #define MAXCARD 255
 static cube_ent clut[MAXCARD]; static int n_cubes, first_cube, n_card_over;     /* n_card_over: files on the card beyond MAXCARD */
+#define MAXDIRS 24
+static char card_dir[MAXDIRS][9]; static int n_dirs, n_dirs_over;                 /* clut[].dir = 1 + number here, 0 = LUTS itself */
 typedef char cube_ent_is_16[sizeof(cube_ent) == 16 ? 1 : -1];
-#define CARD_ID_LEN 20                                                          /* as saved in NOVA.SAV: the name without .CUB */
-#define CARD_KEY_LEN 14                                                         /* "NAME.CUB": the per-file base */
+#define CARD_ID_LEN 20                                                          /* as saved in NOVA.SAV: the name without .CUB, FOLDER\NAME in a folder (at most 17) */
+#define CARD_KEY_LEN 22                                                         /* the same with .CUB: the per-file base */
 #define ST_ERR 0x1f                                                             /* clut[].st: -CUBE_E_* of the last conversion */
 #define ST_VLOG 0x20                                                            /* its TITLE mentions V-Log */
 static int card_at(int idx) { return idx >= first_cube && idx - first_cube < n_cubes ? idx - first_cube : -1; }
 const char *lut_nm(int idx) { int c = card_at(idx); return c >= 0 ? clut[c].stem : idx >= 0 && idx < first_cube ? lut_name[idx] : ""; }
 int feat_lut_group(int idx) { return card_at(idx) >= 0 ? LUT_GROUP_CARD : lut_group[idx]; }
 int feat_lut_over(void) { return n_card_over; }
+int feat_lut_dirs(void) { return n_dirs; } int feat_lut_dirs_over(void) { return n_dirs_over; }
+const char *feat_lut_dir_name(int d) { return d > 0 && d <= n_dirs ? card_dir[d - 1] : ""; }
+int feat_lut_dir(int idx) { int c = card_at(idx); return c >= 0 ? clut[c].dir : 0; }
 int feat_lut_error(int idx) { int c = card_at(idx); return c >= 0 ? clut[c].st & ST_ERR : 0; }
 static char id_char(char c) { return (u8)c < 32 || c == 127 || c == '|' || c == '=' ? '_' : c; }   /* '|' and '=' separate things in NOVA.SAV */
 static void lut_id(int idx, char *d)                                            /* the name a LUT is saved by */
 {
-    const char *q = lut_nm(idx); int k = 0; for (; q[k] && k < CARD_ID_LEN - 1; k++) d[k] = card_at(idx) >= 0 ? id_char(q[k]) : q[k]; d[k] = 0;
+    int c = card_at(idx), k = 0; const char *q = lut_nm(idx);
+    if (c >= 0 && clut[c].dir) { for (const char *p = card_dir[clut[c].dir - 1]; *p; p++) d[k++] = id_char(*p); d[k++] = '\\'; }
+    for (; *q && k < CARD_ID_LEN - 1; q++) d[k++] = c >= 0 ? id_char(*q) : *q; d[k] = 0;
 }
 static int lut_same(const char *a, const char *b);
 static int lut_find_from(int i, const char *name) { char id[CARD_ID_LEN]; for (; i < n_luts; i++) { lut_id(i, id); if (lut_same(id, name)) return i + 1; } return 0; }
-static int lut_find(const char *name) { return lut_find_from(0, name); }        /* saved name -> 1-based number, 0 = not here */
-static void card_path(char *d, int c) { cube_ent_path(d, 0, &clut[c]); }
+static int lut_find(int from, const char *name)   /* saved name -> 1-based number, 0 = not here */
+{
+    int f = lut_find_from(from, name), n = 0; if (f) return f;
+    const char *s = name; int in_dir = 0; for (const char *q = name; *q; q++) if (*q == '\\') { s = q + 1; in_dir = 1; }
+    for (int c = 0; c < n_cubes; c++) { const char *q = clut[c].stem; int k = 0; while (q[k] && id_char(q[k]) == s[k]) k++; if (!q[k] && !s[k] && !n++) f = first_cube + c + 1; }
+    return in_dir && n > 1 ? 0 : f;               /* moved to another folder: only if there is no doubt which one it is */
+}
+static void card_path(char *d, int c) { cube_ent_path(d, clut[c].dir ? card_dir[clut[c].dir - 1] : 0, &clut[c]); }
 static int ci_cmp(const char *a, const char *b) { for (;; a++, b++) { int x = (u8)*a, y = (u8)*b; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; if (x != y) return x - y; if (!x) return 0; } }
 static void ent_sort(cube_ent *e, int n)
 {
@@ -35,16 +50,24 @@ static void ent_key(cube_ent *e, const char *dir)
     e->key = h ? h : 1;
 }
 #define SCAN_MAX 2048
+static int scan_dir(int d, const char *name, cube_ent *l, int n, void *work, u32 wl)   /* adds one folder's files, sorted */
+{
+    int k = cube_scan(name, 0, l + n, SCAN_MAX - n, work, wl); if (k < 0) k = 0;
+    ent_sort(l + n, k); for (int i = n; i < n + k; i++) { l[i].dir = (u8)d; ent_key(&l[i], name ? name : ""); }
+    return n + k;
+}
 static void card_scan(void)
 {
-    u32 wl; cube_ent *l = (cube_ent *)p_scratch(&wl); u32 lb = SCAN_MAX * sizeof *l;   /* the band buffer: the list first, then the firmware's entries */
-    int n = cube_scan(0, 0, l, SCAN_MAX, (u8 *)l + lb, wl - lb); if (n < 0) n = 0;
-    ent_sort(l, n);
-    for (int i = 0; i < n; i++) ent_key(&l[i], "");
+    static char names[MAXDIRS][9];
+    u32 wl; cube_ent *l = (cube_ent *)p_scratch(&wl); u32 lb = SCAN_MAX * sizeof *l; void *w = (u8 *)l + lb; wl -= lb;   /* the band buffer: the list first, then the firmware's entries */
+    int nd = cube_scan(0, 1, l, SCAN_MAX, w, wl); if (nd < 0) nd = 0;
+    ent_sort(l, nd); n_dirs_over = nd > MAXDIRS ? nd - MAXDIRS : 0; if (nd > MAXDIRS) nd = MAXDIRS;
+    for (int d = 0; d < nd; d++) p_memcpy(names[d], l[d].stem, 9);
+    int n = scan_dir(0, 0, l, 0, w, wl); for (int d = 0; d < nd; d++) n = scan_dir(d + 1, names[d], l, n, w, wl);
     n_card_over = n > MAXCARD ? n - MAXCARD : 0; if (n > MAXCARD) n = MAXCARD;
     for (int i = 0; i < n; i++) for (int k = 0; k < n_cubes; k++) if (clut[k].key == l[i].key) {   /* unchanged: what is known about it stays, a read error is tried again */
         int e = clut[k].st & ST_ERR; l[i].st = (u8)(e == -CUBE_E_OPEN || e == -CUBE_E_READ ? clut[k].st & ~ST_ERR : clut[k].st); break; }
-    p_memcpy(clut, l, (u32)n * sizeof *l); n_cubes = n;
+    p_memcpy(clut, l, (u32)n * sizeof *l); n_cubes = n; p_memcpy(card_dir, names, sizeof names); n_dirs = nd;
 }
 /* ---- converted tables, by key. Filled in the background (menu closed), in this order: the selected LUT, favourites, the
  * ones used last, the ones around the last highlighted row, then the list from the top. */

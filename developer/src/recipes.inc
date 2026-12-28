@@ -188,15 +188,18 @@ static int rcp_parse(const u8 *buf, int n, recipe_slot *r)
     }
     else if (vl > 5 && v[0] == 'c' && v[1] == 'a' && v[2] == 'r' && v[3] == 'd' && v[4] == ':') {
         int nl = vl - 5;
-        if (nl < 5 || nl > 12 || v[vl - 1] != 'B' || v[vl - 2] != 'U' || v[vl - 3] != 'C' || v[vl - 4] != '.') { recipe_err(r, "Bad card LUT name"); return -1; }
-        int stem = nl - 4;
+        if (nl < 5 || nl > 21 || v[vl - 1] != 'B' || v[vl - 2] != 'U' || v[vl - 3] != 'C' || v[vl - 4] != '.') { recipe_err(r, "Bad card LUT name"); return -1; }
+        int stem = nl - 4, sl = -1;                                       /* NAME.CUB, or FOLDER\NAME.CUB for one file among equal names */
         for (int i = 0; i < stem; i++) {
             int c = v[5 + i];
+            if (c == '\\' && sl < 0 && i > 0) { sl = i; continue; }
             if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) { recipe_err(r, "Bad card LUT stem"); return -1; }
         }
+        if (stem - sl - 1 > 8 || stem - sl - 1 < 1 || sl > 8) { recipe_err(r, "Bad card LUT name"); return -1; }
         char want[CARD_ID_LEN]; for (int i = 0; i < stem; i++) want[i] = (char)v[5 + i]; want[stem] = 0;
         int found = -1, count = 0;
-        for (int c = 0; c < n_cubes; c++) if (rcp_eq_ci(clut[c].stem, want)) { found = c; count++; }
+        for (int c = 0; c < n_cubes; c++) { char id[CARD_ID_LEN]; lut_id(first_cube + c, id); if (rcp_eq_ci(id, want)) { found = c; count++; } }
+        if (!count && sl < 0) for (int c = 0; c < n_cubes; c++) if (rcp_eq_ci(clut[c].stem, want)) { found = c; count++; }   /* the file was moved into a folder */
         if (count == 0) { recipe_err(r, "Missing LUT asset"); return -1; }
         if (count > 1) { recipe_err(r, "Ambiguous LUT asset"); return -1; }
         int idx = first_cube + found + 1;
