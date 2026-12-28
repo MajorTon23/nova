@@ -353,6 +353,7 @@ the original author.
     [nova-WD fork](https://github.com/YukinoWD/nova-addFavorite) (tag `NOVA-WD_V1.0.5`), adapted: settings in `NOVA.SAV`
     with two checksummed copies `a044392`, and "Open Film with" / "Open LUT with" `7fde076`.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
-    `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`.
+    `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`,
+    choice of the screen NOVA opens at `0bd916d`.
 
 <p align="center"><sub>NOVA is an unofficial community project. Not affiliated with Panasonic. No warranty.</sub></p>
