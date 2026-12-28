@@ -17,6 +17,7 @@ typedef struct {
     int guides, guide_color, guide_dim, safe;                        /* overlays */
     int theme, opacity, open_combo;                                  /* interface; open_combo: the key held to open NOVA, 0 MENU, 1 DISP., 2 Fn1 */
     int open_film, open_lut;                                         /* the key held to open the film shelf / Live LUT: 0 off, 1 MENU, 2 DISP., 3 Fn1; never a key another of the three has */
+    int open_home;                                                   /* the NOVA key opens: 0 the screen NOVA was closed on, 1 always Home */
     int film_var, grain, texture, lmonod;                            /* build 2: film variant, stills grain (0 film default, 1 off, 2..4 low..high), video texture, L.Mono D */
     int c24, sscan, sscan_hz, ecm;                                   /* 4K 24p mode, Synchro Scan on + frequency (Hz x 100), EC in M */
     int grain_type;                                                  /* G9G: stills grain type, 0 Lumix, 1 Rough */

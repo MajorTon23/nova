@@ -616,8 +616,8 @@ static void nova_task(u32 exinf)
         while (q_tail != q_head) {
             u32 k = q_keys[q_tail % QN]; q_tail++;
             had_input = 1;
-            if (k == OP_NOVA) { menu_open(); dirty = 1; continue; }
-            if (k == OP_CLASSIC) { menu_open_classic(); dirty = 1; continue; }   /* S9: held MENU while the S9 style is on */
+            if (k == OP_NOVA) { menu_open_key(0); dirty = 1; continue; }
+            if (k == OP_CLASSIC) { menu_open_key(1); dirty = 1; continue; }   /* S9: held MENU while the S9 style is on */
             if (k == OP_FILM || k == OP_LUT) { menu_open_at(k == OP_LUT); dirty = 1; continue; }
             if (k & 0x40000000u) { menu_touch((int)((k >> 12) & 0xfff), (int)(k & 0xfff), (int)((k >> 24) & 3)); dirty = 1; continue; }
             /* b33: one move per frame. Draining the whole queue made a held dial advance the list by several rows in a

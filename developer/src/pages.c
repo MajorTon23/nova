@@ -11,7 +11,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.5"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.6"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(const item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
@@ -395,6 +395,7 @@ static const char *const CAMACC[] = {"Stock", "S9 colours", "+ flat images", "+ 
 static const char *const THEMES[] = {"Lumix yellow", "Leica red", "Teal", "Mono"};
 static const char *const COMBO[] = {"Hold MENU", "Hold DISP.", "Hold Fn1"};
 static const char *const COMBO_OFF[] = {"Off", "Hold MENU", "Hold DISP.", "Hold Fn1"};   /* film / LUT: off by default */
+static const char *const OPEN_AT[] = {"Last screen", "Home"};
 const char *menu_choice_taken(const int *val, int k)                     /* one key opens one thing */
 {
     if ((val != &cfg.open_film && val != &cfg.open_lut) || !k) return 0;   /* NOVA may take any key (open_nova_changed): it must always have one */
@@ -425,6 +426,7 @@ static const item it_disp[] = {
 #endif
  {"Accent colour", IT_CHOICE, 0, IC_PALETTE, &cfg.theme, THEMES, N(THEMES), 0,0,0,0, theme_changed, 0, 0, 0},
  {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_combo, COMBO, N(COMBO), 0,0,0,0, open_nova_changed, 0, "A short press keeps its normal camera function", 0},
+ {"NOVA opens at", IT_CHOICE, 0, IC_HISTORY, &cfg.open_home, OPEN_AT, N(OPEN_AT), 0,0,0,0, 0, 0, "Where you left NOVA, or always the start screen", 0},
  {"Open Film with", IT_CHOICE, 0, IC_CAMERA_ROLL, &cfg.open_film, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to the film shelf. A short press keeps its normal camera function. Each key can open one thing only", 0},
  {"Open LUT with", IT_CHOICE, 0, IC_PALETTE, &cfg.open_lut, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to Live LUT. A short press keeps its normal camera function. Each key can open one thing only", 0},
  {"Status chip in live view", IT_TOGGLE, 0, IC_VISIBILITY, &cfg.hud, 0,0, 0,0,0,0, 0, 0, "Shows the active look while shooting", 0},

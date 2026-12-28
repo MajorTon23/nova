@@ -441,9 +441,11 @@ static void open_section(int i)
     if (i < 0 || i >= nsects) return;
     if (sects[i].kind == SK_SHELF) push(SC_SHELF, i, 0); else if (sects[i].kind == SK_LUT) push(SC_LUT, i, 0); else push(SC_PAGE, i, 0);
 }
+static void to_home(void) { sp = 0; stk[0].scr = SC_HOME; stk[0].sel = 0; stk[0].scroll = 0; }   /* while closed: the next opening starts at Home */
+void menu_open_key(int classic) { if (cfg.open_home) to_home(); if (classic) menu_open_classic(); else menu_open(); }
 void menu_open_at(int lut)                       /* always NOVA's own screens, also with the S9 style on: the key names the screen it opens */
 {
-    menu_open_classic();
+    to_home(); menu_open_classic();              /* from Home every time: Back leads there, and the screen stack cannot fill up */
     for (int i = 0; g_open && i < nsects; i++) if (sects[i].kind == (lut ? SK_LUT : SK_SHELF)) { open_section(i); return; }
 }
 /* S9: */

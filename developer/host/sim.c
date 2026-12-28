@@ -1,6 +1,7 @@
 /* PC simulator for the NOVA menu: same sources as the camera build, platform layer stubbed. Writes PPM screenshots.
  * usage: sim <outdir> <script>   script = keys separated by spaces: U D L R S(et) B(ack) H(alf) X(dial) P(DISP) w(ait frames) !name (save screenshot
  * after 12 frames) @name (save now) b<n> (n frames) Q (until nothing moves) K<hex> (any key mask) t<x>,<y> (tap) d<x0>,<y0>,<x1>,<y1>[,<ms>] (drag)
+ * k (the Open NOVA with key)
  * o0 / o1 (open on the film shelf / Live LUT, as the Open Film / LUT with keys)
  * %<n> (time n full frames, prints ms per frame)
  * touch pass: #1 / #0 draw the registered touch targets on saved screenshots (green >= 106 x 84, amber >= 60, red below) and
@@ -192,7 +193,7 @@ int main(int argc, char **argv)
             menu_touch(x1, y1, 2); for (int i = 0; i < 3; i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == '!') { for (int i = 0; i < 12; i++) { now_ms += 33; menu_tick(now_ms); frame(); } save(dir, t + 1, 1); continue; }
         switch (t[0]) { case 'U': k = K_UP; break; case 'D': k = K_DOWN; break; case 'L': k = K_LEFT; break; case 'R': k = K_RIGHT; break; case 'S': k = K_MENU; break;
-            case 'B': k = K_FN2; break; case 'H': k = K_HALF; break; case 'X': k = K_DIAL; break; case 'P': k = K_DISP; break; case 'w': frames = atoi(t + 1); break; case 'b': { int n = atoi(t + 1); for (int i = 0; i < n; i++) { now_ms += 33; menu_tick(now_ms); frame(); } frames = 0; } break; case 'O': menu_open(); break; case 'o': menu_open_at(atoi(t + 1)); break; case 'K': k = (u32)strtoul(t + 1, 0, 16); break; case 'T': menu_open(); menu_goto_tab(atoi(t + 1)); break; case 't': { int x, y; sscanf(t + 1, "%d,%d", &x, &y); menu_touch(x, y, 1); menu_touch(x, y, 2); } break; }
+            case 'B': k = K_FN2; break; case 'H': k = K_HALF; break; case 'X': k = K_DIAL; break; case 'P': k = K_DISP; break; case 'w': frames = atoi(t + 1); break; case 'b': { int n = atoi(t + 1); for (int i = 0; i < n; i++) { now_ms += 33; menu_tick(now_ms); frame(); } frames = 0; } break; case 'O': menu_open(); break; case 'o': menu_open_at(atoi(t + 1)); break; case 'k': menu_open_key(0); break; case 'K': k = (u32)strtoul(t + 1, 0, 16); break; case 'T': menu_open(); menu_goto_tab(atoi(t + 1)); break; case 't': { int x, y; sscanf(t + 1, "%d,%d", &x, &y); menu_touch(x, y, 1); menu_touch(x, y, 2); } break; }
         if (k) menu_key(k, k);
         for (int i = 0; i < frames; i++) { now_ms += 33; menu_tick(now_ms); frame(); }
     }
