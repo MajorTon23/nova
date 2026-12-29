@@ -135,6 +135,18 @@ static void value_text_n(const item *it, char *b, const char *end)      /* end: 
     else if (it->type == IT_INT && it->val) { if (*it->val > 0 && it->min < 0) s_catn(b, "+", end); fmt_int(b + (b[0] ? 1 : 0), *it->val); if (it->unit) s_catn(b, it->unit, end); }
 }
 #define value_text(it, b) value_text_n((it), (b), (b) + sizeof(b) + 0 * sizeof(char[__builtin_types_compatible_p(__typeof__(b), char *) ? -1 : 1]))
+/* an information text on two lines: cut at its double space ("Saved  2026-12-28 09:41"), or, when it is wider than w, at the
+ * last space that lets the first line fit. b (n bytes) keeps the first line, in the menu's language; the second is returned, 0 = one line */
+static char *value_two(const font *f, char *b, int n, int w)
+{
+    const char *t = tr(b); if (t != b) { b[0] = 0; s_catn(b, t, b + n); }
+    char *cut = 0;
+    for (char *p = b; *p; p++) if (*p == ' ' && p[1] == ' ' && p > b && p[2]) { *p = 0; return p + 2; }
+    if (g_textb_w(f, b, 0) <= w) return 0;
+    for (char *p = b; *p; p++) if (*p == ' ' && p > b && p[1]) { *p = 0; int ok = g_textb_w(f, b, 0) <= w; *p = ' '; if (!ok) break; cut = p; }
+    if (!cut) return 0;
+    *cut = 0; return cut + 1;
+}
 static void change(const item *it, int d)
 {
     if (!it || !it->val) return;
@@ -1251,7 +1263,10 @@ static void prow(int i, int y, int sel)
         g_textb_fit(&F_MDB, rx - 20 - w, base, b, sel ? C_ACCENT : C_TEXT2, 0, 200); chev(rx - 4, cy, sel ? C_ACCENT : C_TEXT3); right = w + 34; break; }
     case IT_SUB: chev(rx - 4, cy, sel ? C_ACCENT : C_TEXT3); right = 20; if (b[0]) right += 10 + g_textb_r(&F_MD, rx - 22, base, b, C_TEXT3, 0); break;
     case IT_ACTION: chev(rx - 4, cy, sel ? C_ACCENT : C_TEXT3); right = 20; if (b[0]) right += 10 + g_textb_r(&F_MDB, rx - 22, base, b, sel ? C_ACCENT : C_TEXT2, 0); break;
-    case IT_INFO: if (b[0]) { right = g_textb_w(&F_MD, b, 0) > 230 ? 230 : g_textb_w(&F_MD, b, 0); g_textb_fit(&F_MD, rx - right, base, b, C_TEXT3, 0, 230); } break;
+    case IT_INFO: if (b[0]) {
+        const char *l[2] = { b, value_two(&F_MD, b, sizeof b, 230) };
+        for (int k = 0; k < 2 && l[k]; k++) { int w = g_textb_w(&F_MD, l[k], 0); if (w > 230) w = 230; if (w > right) right = w; g_textb_fit(&F_MD, rx - w, l[1] ? base - 13 + k * 26 : base, l[k], C_TEXT3, 0, 230); } }
+        break;
     }
     int room = rx - right - 14 - lx, w = label_fit(lx, base, it->label, lc, room);
     if (research && w + 60 < room + 40) tag(lx + w + 10, cy, "SOON", C_TEXT3);
@@ -1266,8 +1281,10 @@ static void preview_item(const vrow *v)
     if (it->icon >= 0) g_icon(icons_M, it->icon, cx - 14, PV_Y + 44, C_ACCENT); else ui_icon(ICON_SYSTEM, cx, PV_Y + 58, C_ACCENT);
     value_text(it, b);
     if (!b[0]) s_cat(b, tr(it->type == IT_SUB ? "Open" : it->type == IT_ACTION ? "Run" : it->label));
-    g_textb_cfit(&F_LG, cx, PV_Y + 112, b, C_TEXT, 0, PV_W - 24);
+    const char *b2 = it->type == IT_INFO ? value_two(&F_LG, b, sizeof b, PV_W - 24) : 0;
+    g_textb_cfit(it->type == IT_INFO && g_textb_w(&F_LG, b, 0) > PV_W - 24 ? &F_MD : &F_LG, cx, PV_Y + 112, b, C_TEXT, 0, PV_W - 24);   /* one long word (the version): the smaller letters */
     int hy = PV_Y + 146;
+    if (b2) { g_textb_cfit(&F_MD, cx, PV_Y + 140, b2, C_TEXT2, 0, PV_W - 24); hy += 28; }
     if (it->type == IT_CHOICE && it->val && it->choices && !(it->flags & FL_RESEARCH)) {          /* the choices around the current one */
         int cur = clampi(*it->val, 0, it->nch - 1), first = clampi(cur - 2, 0, it->nch > 5 ? it->nch - 5 : 0);
         for (int k = 0; k < 5 && first + k < it->nch; k++) { int c = first + k; g_textb_cfit(&F_SM, cx, hy + k * 22, it->choices[c], c == cur ? C_ACCENT : C_TEXT3, 0, PV_W - 28); }
