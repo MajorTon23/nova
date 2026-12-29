@@ -15,6 +15,7 @@
 #define G9P_FN_OPEN_NOVA 0x7f0           /* slim: NOVA Fn function "Open NOVA" (handled in g9menu.c, never passed to g9_fn_run) */
 #define G9P_FN_RECIPE 0x7f3              /* NOVA Fn function "Recipe picker": the menu opens in NOVA's task */
 #define G9P_FN_N 31                      /* entries of the NOVA Fn function list (0 None .. 30 Recipe picker) */
+void nova_request_recipe(void);         /* fw.c: the same for the recipe picker */
 void nova_request_open(void);           /* fw.c: open NOVA's menu from any task (only flags NOVA's task) */
 extern volatile u32 g9p_fn_keys[2];      /* NOVA Fn A / B on a held button: its raw key bit, 0 = none (read by fw.c key_after) */
 void g9p_fn_key(int k, int pressed);     /* key task: that button has been held long enough / is released */

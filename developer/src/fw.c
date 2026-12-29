@@ -257,6 +257,7 @@ void p_key_inject(u32 m) { inject_mask = m; }
 #define OP_CLASSIC 0x80000001u                        /* NOVA's own menu while the S9 style is on */
 #define OP_FILM    0x80000002u
 #define OP_LUT     0x80000003u
+#define OP_RECIPE  0x80000010u                        /* the recipe picker (NOVA Fn) */
 #define OP_FN      0x80000004u                        /* + 0 / 1: NOVA Fn A / B; never queued, runs without opening NOVA */
 static const u32 COMBO_KEY[4] = { 0, K_MENU, K_DISP, K_FN1 };
 static u32 combo_key(int v) { return v > 0 && v < 4 ? COMBO_KEY[v] : 0; }
@@ -388,6 +389,7 @@ int p_cinelike(int on)
 }
 /* slim: "Open NOVA" is a NOVA Fn function now (g9menu.c, UI task): only flags NOVA's task */
 void nova_request_open(void) { if (!S.open) { S.open = 1; q_push(0x80000000u); } }
+void nova_request_recipe(void) { if (!S.open) { S.open = 1; q_push(OP_RECIPE); } }   /* S.open first, as for every menu: the task closes one that is open without it */
 /* ---- touch: the panel record (0x01fc3bcc, 640x480 space) is produced in task 14; while NOVA is open the firmware never
  * hears about touches and NOVA gets them instead ---- */
 extern void touch_tramp(void); static int touch_hooked, touch_hold;
@@ -662,6 +664,7 @@ static void nova_task(u32 exinf)
             had_input = 1;
             if (k == OP_NOVA) { menu_open_key(0); dirty = 1; continue; }
             if (k == OP_CLASSIC) { menu_open_key(1); dirty = 1; continue; }   /* S9: held MENU while the S9 style is on */
+            if (k == OP_RECIPE) { menu_recipe_open(); dirty = 1; continue; }
             if (k == OP_FILM || k == OP_LUT) { menu_open_at(k == OP_LUT); dirty = 1; continue; }
             if (k & 0x40000000u) { menu_touch((int)((k >> 12) & 0xfff), (int)(k & 0xfff), (int)((k >> 24) & 3)); dirty = 1; continue; }
             /* b33: one move per frame. Draining the whole queue made a held dial advance the list by several rows in a

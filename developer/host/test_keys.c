@@ -10,10 +10,19 @@ static struct { int open_combo, open_film, open_lut; } cfg; static struct { int 
 static int s9_enabled, app = 1, native; static u32 g9_fn_hold_mask;
 static int st_ui_app(void) { return app; } static int s9_native_active(void) { return native; } static int menu_compact(void) { return 0; }
 static void g9_fnx_key_filter(u32 *k, u32 m) { (void)k; (void)m; } static void snap_key_filter(u32 *k) { (void)k; } static void disp_task_dead(void) {} static void hud_suspend(int a) { (void)a; }
-static u32 g9p_fn_keys[2]; static int fnp[2], fnr[2]; static void g9p_fn_key(int k, int p) { if (p) fnp[k]++; else fnr[k]++; }
+static u32 g9p_fn_keys[2]; static int fnp[2], fnr[2]; static void (*fn_req)(void); static void g9p_fn_key(int k, int p) { if (p) { fnp[k]++; if (fn_req) fn_req(); } else fnr[k]++; }
 typedef struct { u32 scans, raw_keys, keys_seen, heartbeat, open; } st;
 #define S S_new
 #include "keys_new.inc"
+#undef S
+static int g_open; static u32 shown; static int menu_is_open(void) { return g_open; } static void menu_close(void) { g_open = 0; shown = 0; }
+static void show(u32 w) { g_open = 1; shown = w; } static void menu_open_key(int c) { show(c ? 2 : 1); } static void menu_open_at(int l) { show(l ? 4 : 3); } static int menu_recipe_open(void) { show(5); return 1; }
+static void menu_touch(int x, int y, int d) { (void)x; (void)y; (void)d; } static void menu_key(u32 k, u32 r) { (void)k; (void)r; } static void menu_open(void) { show(1); } static void p_psave_poke(u32 t) { (void)t; } static int s9_native_poll(u32 t) { (void)t; return 0; }
+#define S S_new
+#include "req.inc"
+static void task(void) { u32 now = 0; int dirty = 0;
+#include "loop.inc"
+}
 #undef S
 static int fails, checks; static void ck(int ok, const char *m) { checks++; if (!ok) { fails++; printf("FAIL %s\n", m); } }
 static u32 ks[16]; static u32 scan(u32 k) { memset(ks, 0, sizeof ks); ks[0] = ks[1] = k; S_new.heartbeat = 0; new_key_after(ks); return ks[0]; }
@@ -52,7 +61,13 @@ int main(void)
         app = 2; cam = hold(key, 80); ck(cam == key && fnp[k] == 2, "playback: the button is the camera's"); hold(0, 30); app = 1;
         hold(K_MENU, 80); ck(pop() == 0x80000000u && fnp[k] == 2, "Open NOVA still works"); hold(key, 80); ck(fnp[k] == 2 && pop() == key, "in the menu the button is the menu's"); idle(); }
     g9p_fn_keys[0] = K_FN1; g9p_fn_keys[1] = 0; memset(fnp, 0, sizeof fnp); hold(K_FN1, 80); ck(pop() == 0x80000002u && !fnp[0], "Open Film with goes first"); idle();
-    g9p_fn_keys[0] = 0; ck(hold(K_FN3, 80) == K_FN3, "off: the button is the camera's again"); hold(0, 20);
+    /* the key filter and NOVA's task together: what a held button opens stays open, while it is held and after it is let go */
+    { static const struct { u32 key; int fn, want; } T[] = { { K_MENU, 0, 1 }, { K_FN1, 0, 3 }, { K_DISP, 0, 4 }, { K_FN3, 1, 1 }, { K_FN3, 2, 5 }, { K_FN4, 1, 1 }, { K_FN4, 2, 5 } };
+      for (int gap = 1; gap <= 8; gap += 7) for (int i = 0; i < 7; i++) { idle(); menu_close(); g9p_fn_keys[0] = K_FN3; g9p_fn_keys[1] = K_FN4; fn_req = T[i].fn == 1 ? nova_request_open : T[i].fn == 2 ? nova_request_recipe : 0;
+          int lost = 0, up = 0; u32 cam = 0; for (int n = 0; n < 600; n++) { cam |= scan(n < 200 ? T[i].key : 0); if (n % gap == 0) task(); if (g_open) up = 1; else if (up) lost = 1; }
+          ck(up && !lost && shown == T[i].want && S_new.open, "the screen a held button opens stays"); ck(!cam, "and the camera sees nothing of it"); S_new.open = 0; task(); ck(!g_open, "it closes with the menu"); }
+      idle(); show(5); task(); ck(!g_open, "a menu without S.open is closed at once: it must be asked for through the queue"); fn_req = 0; menu_close(); idle(); }
+    g9p_fn_keys[0] = g9p_fn_keys[1] = 0; ck(hold(K_FN3, 80) == K_FN3, "off: the button is the camera's again"); hold(0, 20);
 #ifdef KEYS_OLD
     static const u32 R[8] = { 0, 0, K_MENU, K_DISP, K_FN1, K_HALF, K_UP, K_MENU | K_HALF }; srand(23); long diff = 0; cfg.open_film = cfg.open_lut = 0;
     for (int round = 0; round < 600; round++) { cfg.open_combo = round % 3; s9_enabled = (round / 3) & 1; idle(); memset(&S_old, 0, sizeof S_old); S_old = S_new;

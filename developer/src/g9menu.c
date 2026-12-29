@@ -21,6 +21,7 @@ int sim_fnq[2]; int g9_fn_queue(int id, int p) { sim_fnq[0] = id; sim_fnq[1] = p
 int  g9cs_init(void) { return 0; } int g9cs_save(int s, int w) { (void)s; (void)w; return 762; } int g9cs_check(int s) { (void)s; return 0; }
 int  g9cs_delete(int s) { (void)s; return 0; }
 void nova_request_open(void) {}
+int sim_recipe_req; void nova_request_recipe(void) { sim_recipe_req++; }
 #endif
 
 /* ------------------------------------------------------------------ value lists */
@@ -56,7 +57,6 @@ int g9p_fn_id(int i)
 /* ------------------------------------------------------------------ state */
 static int ae_init = 1, night_init = 1, fn_init = 1;        /* 1 = not tried yet, 0 ok, <0 refused */
 static int ae_on, night_on, fn_on_any, booted;
-static volatile int recipe_req;                             /* Fn "Recipe picker" pressed: opened by g9p_tick (NOVA's task) */
 char g9p_status_text[64];   /* last G9 action result (read by emu.py) */
 #define status g9p_status_text
 static void st(const char *a, const char *b) { status[0] = 0; s_cat(status, a); if (b) s_cat(status, b); }
@@ -146,7 +146,7 @@ static int fn_run(int k)                                     /* UI task */
     int id = g9p_fn_id(*FN_FN_V[k]), r;
     if (!id) return 1;
     if (id == G9P_FN_OPEN_NOVA) { nova_request_open(); r = 1; }                                    /* only flags NOVA's task (UI task context) */
-    else if (id == G9P_FN_RECIPE) { recipe_req = 1; r = 1; }
+    else if (id == G9P_FN_RECIPE) { nova_request_recipe(); r = 1; }
     else r = g9_fn_run(id, 1);
     fn_last_id = id; fn_last_r = r; fn_seq++;
     return 1;
@@ -324,7 +324,7 @@ void g9p_defaults(void)
 void g9p_tick(u32 now, int menu_open)
 {
     static u32 slow;
-    if (recipe_req) { recipe_req = 0; if (!menu_open) menu_recipe_open(); }
+    (void)menu_open;
     if (!booted) { booted = 1; if (cfg.g9_boot) { ae_apply(); night_apply(); fn_apply(); } }
     if (now - slow >= 150) {
         slow = now;
