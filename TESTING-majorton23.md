@@ -300,6 +300,16 @@ Relato do testador (28/12/2026): em Interface, ▲ logo ao entrar ia para a últ
 - [ ] O mesmo em Colour & FX, Video, Exposure & Focus, Tools, Fine-tune e About.
 - [ ] Se usar o menu clássico (Menu style): a barra acompanha a opção ao dar a volta na lista.
 
+### majorton23.25: data do salvamento inteira
+
+Relato do testador (29/12/2026): o salvamento e a data funcionam, também depois de tirar a bateria, mas "Up to date" com a data não cabia na linha nem no painel. O testador aprovou tudo o que vem antes da sessão 4 da bateria geral.
+
+- [ ] Tools, em "NOVA settings": mude um ajuste, feche o menu, espere 10 segundos e abra Tools. Aparece "Saved" e, na linha de baixo, a data com a hora, inteiras.
+- [ ] O painel ao lado mostra o mesmo, em duas linhas, com a explicação logo abaixo.
+- [ ] Tire a bateria por 10 segundos e ligue: "Up to date" em cima e a mesma data e hora embaixo, nos dois lugares.
+- [ ] Mude um ajuste e volte a Tools sem fechar o menu: "Saving after the menu closes" aparece inteiro.
+- [ ] About: em "NOVA", o painel ao lado mostra a versão inteira (1.0.0-cn.20261221).
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar

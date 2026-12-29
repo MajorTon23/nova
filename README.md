@@ -397,6 +397,7 @@ the original author.
     `tools/organize_luts.py` `3ed520f`, taking a recipe off again `8fb1525`, "NOVA ready" on every start `7c113d6`,
     "Reset look adjustments" `24996f5`,
     film categories inside Try live `bf8e902`, highlight on long lists `1f6dad7`,
+    date of the last save shown whole `005b9f4`,
     and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
