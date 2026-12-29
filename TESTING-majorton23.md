@@ -325,6 +325,22 @@ Relato do testador (29/12/2026): em Fn3 e Fn4, a função do NOVA entrava em con
 - [ ] Fn de toque: na câmera, deixe as abas Fn de toque visíveis. Em NOVA Fn B escolha "Touch Fn5" e "Recipe picker". Toque no ícone Fn5 na tela: abre as receitas? Anote também como o ícone aparece: ____
 - [ ] Se o de toque funcionar, ponha em Off: o Fn5 volta à função original.
 
+### majorton23.27: a tela aberta pelo Fn não fecha mais sozinha
+
+Relato do testador (29/12/2026, .26): segurar aciona o NOVA e o toque rápido faz a função original, mas a lista de receitas piscava e sumia.
+
+- [ ] NOVA Fn A em Fn4 com "Recipe picker" (é o que está salvo no seu cartão). **Segure** Fn4 por meio segundo e solte: a lista de receitas abre e **continua na tela**.
+- [ ] Na lista aberta assim: ▲▼ mudam de receita, SET aplica, e Fn2 fecha e volta à imagem da câmera.
+- [ ] O mesmo com Fn3: segurar abre e a lista fica; o toque rápido faz a função original.
+- [ ] Troque a função para "Open NOVA" e segure: o menu do NOVA abre e fica na tela. Repita 5 vezes, abrindo e fechando.
+- [ ] Continue segurando o botão por 3 segundos depois que a tela abrir: ela não pisca nem fecha.
+- [ ] Na reprodução de fotos e nos menus da câmera, Fn3 e Fn4 funcionam como sempre.
+- [ ] "Apply at start-up" ligado, bateria fora por 10 segundos: segurar funciona sem abrir o menu antes.
+- [ ] "Apply at start-up" desligado, bateria fora: segurar não chama o NOVA, e o botão é só da câmera.
+- [ ] Ponha o botão em Off: o Fn volta a ser só da câmera. Depois, deixe tudo como prefere.
+- [ ] Fn de toque: na câmera, deixe as abas Fn de toque visíveis. Em NOVA Fn B escolha "Touch Fn5" e "Recipe picker". Toque no ícone Fn5 na tela: a lista abre e fica? Anote também como o ícone aparece: ____
+- [ ] Se o de toque funcionar, ponha em Off: o Fn5 volta à função original.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
