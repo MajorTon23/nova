@@ -277,6 +277,17 @@ Relato do testador (28/12/2026): depois de receitas aplicadas no .19 e de trocar
 - [ ] Com uma receita em uso, use a opção e depois remova a receita: volta o filme de antes, sem ajustes.
 - [ ] Tire a bateria por 10 segundos e ligue: continua limpo.
 
+### majorton23.23: categorias de filme no Try live
+
+- [ ] Em Film, aperte DISP. (Try live): a faixa mostra a categoria, com ▲▼ ao lado, e o filme.
+- [ ] ▲ e ▼ trocam a categoria sem sair do Try live, e a imagem muda para o filme dela.
+- [ ] ◀ ▶ e o disco continuam trocando o filme dentro da categoria.
+- [ ] Se Favorites ou Recent estiver vazia, ela é pulada. Com pelo menos um favorito, Favorites aparece.
+- [ ] Deslizar o dedo para cima ou para baixo na tela também troca a categoria.
+- [ ] DISP. ou Fn2: volta o filme que estava antes, e a lista fica na categoria em que você parou.
+- [ ] SET: o filme da tela fica carregado.
+- [ ] Troque de categoria várias vezes seguidas, rápido: a câmera não trava nem mostra a imagem com cor errada.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
