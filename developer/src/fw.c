@@ -12,6 +12,7 @@
 #include "can.h"
 #include "fwid.h"                                  /* port13: firmware identity (v1.2 / v1.3 builds) */
 #include "g9ports.h"
+#include "g9menu.h"                                 /* NOVA Fn on a held button */
 #include "snap.h"   /* G9P */
 #include "s9menu.h"                                 /* S9: */
 #include "boot.h"
@@ -256,6 +257,7 @@ void p_key_inject(u32 m) { inject_mask = m; }
 #define OP_CLASSIC 0x80000001u                        /* NOVA's own menu while the S9 style is on */
 #define OP_FILM    0x80000002u
 #define OP_LUT     0x80000003u
+#define OP_FN      0x80000004u                        /* + 0 / 1: NOVA Fn A / B; never queued, runs without opening NOVA */
 static const u32 COMBO_KEY[4] = { 0, K_MENU, K_DISP, K_FN1 };
 static u32 combo_key(int v) { return v > 0 && v < 4 ? COMBO_KEY[v] : 0; }
 #define HOLD_SCANS 55                      /* about 0.55 s */
@@ -300,12 +302,15 @@ void key_after(u32 *ks)
      * it until that key is released, whatever else is pressed meanwhile.
      * Three keys: ported from YukinoWD/nova-addFavorite@7fde076 (nova-WD), adapted. */
     if (!hold_key) { hold_key = raw & ck ? ck : raw & ckf ? ckf : raw & ckl ? ckl : 0; hold_op = hold_key == ck ? OP_NOVA : hold_key == ckf ? OP_FILM : OP_LUT; }
+    if (!hold_key && (raw & (g9p_fn_keys[0] | g9p_fn_keys[1])) && st_ui_app() == 1) { int k = raw & g9p_fn_keys[0] ? 0 : 1; hold_key = g9p_fn_keys[k]; hold_op = OP_FN + k; }   /* NOVA Fn, shooting screen only */
     if (hold_key && (raw & hold_key)) {
         ks[0] &= ~hold_key; ks[1] &= ~hold_key;
-        if (!combo_fired && ++hold_scans >= HOLD_SCANS) { combo_fired = 1; hold_scans = 0; S.open = 1;
+        if (!combo_fired && ++hold_scans >= HOLD_SCANS && hold_op >= OP_FN) { combo_fired = 1; hold_scans = 0; g9p_fn_key((int)(hold_op - OP_FN), 1); }
+        else if (!combo_fired && hold_scans >= HOLD_SCANS) { combo_fired = 1; hold_scans = 0; S.open = 1;
             q_push(s9_enabled && hold_op == OP_NOVA && hold_key == K_MENU ? OP_CLASSIC : hold_op); wait_release = 1; ks[0] = 0; ks[1] = 0; }   /* S9: held MENU = NOVA's own menu */
     } else if (hold_key) {
         u32 hk = hold_key; int brief = hold_scans && !combo_fired;
+        if (combo_fired && hold_op >= OP_FN) g9p_fn_key((int)(hold_op - OP_FN), 0);
         hold_scans = 0; hold_key = 0; combo_fired = 0;
         if (brief && s9_enabled && hk == K_MENU && !s9_native_active() && st_ui_app() == 1) { S.open = 1; q_push(OP_NOVA); prev_raw = raw; return; }   /* S9: short MENU on the recording screen = S9 menu */
         if (brief) { replay_bits = hk; replay_scans = 8; }

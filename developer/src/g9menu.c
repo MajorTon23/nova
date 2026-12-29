@@ -17,6 +17,7 @@ int  g9_night_active(void) { return 0; }
 int  g9_afscope_init(void) { return 0; } int g9_afscope_apply(const g9_afscope_cfg *c) { (void)c; return 0; } void g9_afscope_remove(void) {}
 int  g9_fnx_init(void) { return 0; } int g9_fnx_apply(const g9_fnx_cfg *c) { (void)c; return 0; } void g9_fnx_remove(void) {} int g9_fnx_oplock(void) { return 0; }
 int  g9_fn_run(int id, int p) { (void)id; (void)p; return 1; } void g9_fn_set_hold_id(int id) { (void)id; } volatile u32 g9_fn_hold_mask;
+int sim_fnq[2]; int g9_fn_queue(int id, int p) { sim_fnq[0] = id; sim_fnq[1] = p; return 1; }
 int  g9cs_init(void) { return 0; } int g9cs_save(int s, int w) { (void)s; (void)w; return 762; } int g9cs_check(int s) { (void)s; return 0; }
 int  g9cs_delete(int s) { (void)s; return 0; }
 void nova_request_open(void) {}
@@ -134,10 +135,14 @@ static int slot_take(int k, int slot)
     p_poke8(FN_MIRROR + (u32)slot, FN_CODE[k]);              /* RAM working copy only: the saved settings (U 0x400df..) stay untouched */
     return 0;
 }
-int g9p_fn_code(int code)                                    /* UI task */
+/* Fn1-Fn4 held (g9_fn_press = 0): the key filter hides the button and gives a short press back to the camera, as for the "Open ...
+ * with" keys. The camera's Fn table is not touched: the firmware reads it in some thirty places (post focus, LVF switch ...), and
+ * a foreign code there got in the way of the button's own function. */
+static const u32 FN_KEY[5] = { 0, K_FN1, K_FN2, K_FN3, K_FN4 };
+volatile u32 g9p_fn_keys[2];
+static int fn_act(int k) { return fn_slot[k] >= 0 || g9p_fn_keys[k]; }
+static int fn_run(int k)                                     /* UI task */
 {
-    int k = code == G9P_FN_CODE_A ? 0 : code == G9P_FN_CODE_B ? 1 : -1;
-    if (k < 0 || fn_slot[k] < 0) return 0;
     int id = g9p_fn_id(*FN_FN_V[k]), r;
     if (!id) return 1;
     if (id == G9P_FN_OPEN_NOVA) { nova_request_open(); r = 1; }                                    /* only flags NOVA's task (UI task context) */
@@ -145,6 +150,24 @@ int g9p_fn_code(int code)                                    /* UI task */
     else r = g9_fn_run(id, 1);
     fn_last_id = id; fn_last_r = r; fn_seq++;
     return 1;
+}
+int g9p_fn_code(int code)                                    /* UI task */
+{
+    int k = code == G9P_FN_CODE_A ? 0 : code == G9P_FN_CODE_B ? 1 : -1;
+    return k < 0 || fn_slot[k] < 0 ? 0 : fn_run(k);
+}
+static u32 fn_run_job(u32 k, u32 a1, u32 a2, u32 a3) { (void)a1; (void)a2; (void)a3; return (u32)fn_run((int)k); }
+void g9p_fn_key(int k, int pressed)                          /* key task */
+{
+    int id = g9p_fn_id(*FN_FN_V[k]);
+    if (!pressed) { if (id == G9FN_AF_SCOPE && cfg.g9_af_hold) g9_fn_queue(id, 0); return; }
+    if (id == G9P_FN_OPEN_NOVA || id == G9P_FN_RECIPE) fn_run(k);                              /* these only set flags */
+    else p_ui_call((u32)&fn_run_job, (u32)k, 0, 0, 0);
+}
+static int fn_key_free(int k, u32 key)                       /* not the other assignment's, nor one that opens NOVA, Film or LUT */
+{
+    static const u32 OK[4] = { 0, K_MENU, K_DISP, K_FN1 };
+    return key != g9p_fn_keys[k ^ 1] && key != OK[(cfg.open_combo > 2 ? 0 : cfg.open_combo) + 1] && key != OK[cfg.open_film & 3] && key != OK[cfg.open_lut & 3];
 }
 static int fn_apply(void)
 {
@@ -158,7 +181,12 @@ static int fn_apply(void)
         g9_fnx_apply(&x); g9_afscope_apply(&a);
     }
     u32 hold = 0;
+    g9p_fn_keys[0] = g9p_fn_keys[1] = 0;
     for (int k = 0; k < 2; k++) {
+        if (*FN_FN_V[k] && *FN_BTN_V[k] >= 1 && *FN_BTN_V[k] <= 4 && !cfg.g9_fn_press) {
+            u32 key = FN_KEY[*FN_BTN_V[k]]; slot_release(k);
+            if (fn_key_free(k, key)) g9p_fn_keys[k] = key; else r = G9P_ERR_ARG;
+            continue; }
         int want = (*FN_FN_V[k] && *FN_BTN_V[k]) ? *FN_BTN_V[k] - 1 : -1;
         int e = slot_take(k, want);
         if (e < 0) { slot_release(k); r = e; }                  /* kept in cfg (so stepping on works); shown as not applied */
@@ -166,8 +194,8 @@ static int fn_apply(void)
             hold = fn_slot[k] == 0 ? K_FN1 : fn_slot[k] == 1 ? K_FN2 : 0;                         /* release seen by the key filter (Fn1/Fn2 only) */
     }
     g9_fn_set_hold_id(G9FN_AF_SCOPE); g9_fn_hold_mask = hold;
-    fn_on_any = fn_slot[0] >= 0 || fn_slot[1] >= 0;
-    if (fn_extra_set(fn_on_any ? g9p_fn_code : 0) < 0) { slot_release(0); slot_release(1); fn_on_any = 0; st("NOVA Fn: Fn hook site differs", 0); return -1; }
+    int slots = fn_slot[0] >= 0 || fn_slot[1] >= 0; fn_on_any = slots || g9p_fn_keys[0] || g9p_fn_keys[1];
+    if (fn_extra_set(slots ? g9p_fn_code : 0) < 0) { slot_release(0); slot_release(1); fn_on_any = 0; g9p_fn_keys[0] = g9p_fn_keys[1] = 0; st("NOVA Fn: Fn hook site differs", 0); return -1; }
     if (!fn_on_any) { g9_fnx_remove(); g9_afscope_remove(); }
     if (r == G9P_ERR_ARG) st("NOVA Fn: that button is already used by NOVA", 0);
     else if (r < 0) st("NOVA Fn: that button holds no camera function", 0);
@@ -178,7 +206,7 @@ static void fn_changed(const item *it) { (void)it; fn_apply(); if (fn_on_any) cf
 const char *g9p_inf_fn(const item *it)
 {
     (void)it; static char b[40]; b[0] = 0;
-    for (int k = 0; k < 2; k++) if (fn_slot[k] >= 0) { if (b[0]) s_cat(b, ", "); s_cat(b, FN_BTN[fn_slot[k] + 1]); }
+    for (int k = 0; k < 2; k++) if (fn_act(k)) { if (b[0]) s_cat(b, ", "); s_cat(b, FN_BTN[*FN_BTN_V[k]]); }
     if (!b[0]) return (*FN_BTN_V[0] && *FN_FN_V[0]) || (*FN_BTN_V[1] && *FN_FN_V[1]) ? "Not applied" : "Off";
     return b;
 }
@@ -194,11 +222,15 @@ static void fn_panel(const page *p, int sel, int x, int y, int w, int h)
     g_text(&F_BOLD, x + 16, y + 12, "Button map", T.text);
     for (int k = 0; k < 2; k++) {
         int yy = y + 50 + k * 64; const char *btn = *FN_BTN_V[k] ? FN_BTN[*FN_BTN_V[k]] : "no button";
-        g_rrect(x + 14, yy, 96, 28, 8, fn_slot[k] >= 0 ? T.accent : RGB(20,20,24));
-        g_text_c(&F_SMALL, x + 62, yy + 5, btn, fn_slot[k] >= 0 ? T.accent_text : T.dim);
+        g_rrect(x + 14, yy, 96, 28, 8, fn_act(k) ? T.accent : RGB(20,20,24));
+        g_text_c(&F_SMALL, x + 62, yy + 5, btn, fn_act(k) ? T.accent_text : T.dim);
         g_text(&F_SMALL, x + 120, yy + 5, FN_FUNC[*FN_FN_V[k] < FN_N ? *FN_FN_V[k] : 0], T.text);
         g_text(&F_SMALL, x + 120, yy + 27, k ? "NOVA Fn B" : "NOVA Fn A", T.dim);
     }
+    if (!cfg.g9_fn_press) {
+        g_text(&F_SMALL, x + 16, y + 190, "Fn1-Fn4: hold for NOVA,", T.dim);
+        g_text(&F_SMALL, x + 16, y + 209, "short press as always.", T.dim);
+        g_text(&F_SMALL, x + 16, y + 228, "Touch Fn: a tap runs NOVA.", T.dim); return; }
     g_text(&F_SMALL, x + 16, y + 190, "Camera Fn settings stay as", T.dim);
     g_text(&F_SMALL, x + 16, y + 209, "they are; the button is back", T.dim);
     g_text(&F_SMALL, x + 16, y + 228, "at power-off or when Off.", T.dim);
@@ -229,11 +261,13 @@ static const item it_af[] = {
  {"Also in AFS without AF lock", IT_TOGGLE, FL_EXP, IC_SCIENCE, &cfg.g9_af_force, 0,0, 0,0,0,0, fn_changed, 0, "Untested: opens the scope in AFS without half-press. Leave off for the first tests", 0},
 };
 const page g9p_pg_afscope = {"AF point scope", IC_FILTER_CENTER_FOCUS, it_af, N(it_af), 0, "Works in MF, or AFS with AF+MF on while AF is locked"};
+static const char *const FNPRESS[] = {"Hold", "Short press"};
 static const item it_fn[] = {
  {"NOVA Fn A: button", IT_CHOICE, FL_EXP, IC_TOUCH_APP, &cfg.g9_fna_btn, FN_BTN, N(FN_BTN), 0,0,0,0, fn_changed, 0, "Camera Fn button that runs function A (not the one that opens NOVA)", 0},
  {"NOVA Fn A: function", IT_CHOICE, FL_EXP, IC_APPS, &cfg.g9_fna_fn, FN_FUNC, FN_N, 0,0,0,0, fn_changed, 0, "What that button does. Open NOVA = the NOVA menu (S9 style: its NOVA tab)", 0},
  {"NOVA Fn B: button", IT_CHOICE, FL_EXP, IC_TOUCH_APP, &cfg.g9_fnb_btn, FN_BTN, N(FN_BTN), 0,0,0,0, fn_changed, 0, "A second button with its own function", 0},
  {"NOVA Fn B: function", IT_CHOICE, FL_EXP, IC_APPS, &cfg.g9_fnb_fn, FN_FUNC, FN_N, 0,0,0,0, fn_changed, 0, "What that button does. Open NOVA = the NOVA menu (S9 style: its NOVA tab)", 0},
+ {"Fn1 to Fn4 run it on", IT_CHOICE, FL_NEW, IC_TOUCH_APP, &cfg.g9_fn_press, FNPRESS, N(FNPRESS), 0,0,0,0, fn_changed, 0, "Hold: a short press keeps the camera's own function. Short press: replaces it, and can clash with the camera", 0},
  {"State", IT_INFO, FL_LIVE, IC_INFO, 0, 0,0, 0,0,0,0, 0, 0, "Assignments are kept in NOVA.CFG; nothing is written to camera settings", inf_fnstate},
  {"Operation lock", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Lock cursor keys", IT_TOGGLE, 0, IC_LOCK, &cfg.g9_lock_cursor, 0,0, 0,0,0,0, fn_changed, 0, "What the Operation lock function blocks; press the same Fn again to unlock", 0},
@@ -276,7 +310,7 @@ const page g9p_pg_camset = {"Camera settings", IC_SAVE, it_cs, N(it_cs), 0, "Sho
 /* ------------------------------------------------------------------ lifecycle */
 void g9p_remove_all(void)
 {
-    slot_release(0); slot_release(1);
+    slot_release(0); slot_release(1); g9p_fn_keys[0] = g9p_fn_keys[1] = 0;
     if (fn_on_any) { fn_extra_set(0); g9_fnx_remove(); g9_afscope_remove(); } fn_on_any = 0; g9_fn_hold_mask = 0;
     if (ae_on) g9_ae_remove(); ae_on = 0;
     if (night_on) g9_night_remove(); night_on = 0;

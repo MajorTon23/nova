@@ -4,12 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 typedef unsigned int u32; typedef unsigned char u8; typedef unsigned short u16; typedef short i16;
-enum { K_HALF = 1, K_FULL = 2, K_UP = 0x10, K_DOWN = 0x20, K_LEFT = 0x40, K_RIGHT = 0x80, K_DISP = 0x800, K_MENU = 0x1000, K_FN1 = 0x80000 };
+enum { K_HALF = 1, K_FULL = 2, K_UP = 0x10, K_DOWN = 0x20, K_LEFT = 0x40, K_RIGHT = 0x80, K_DISP = 0x800, K_MENU = 0x1000, K_FN1 = 0x80000, K_FN2 = 0x80000000, K_FN4 = 0x4000, K_FN3 = 0x20000 };
 enum { NB_RUNNING = 4, NB_SKIPPED = 8 };
 static struct { int open_combo, open_film, open_lut; } cfg; static struct { int stage; } nova_boot = { NB_RUNNING };
 static int s9_enabled, app = 1, native; static u32 g9_fn_hold_mask;
 static int st_ui_app(void) { return app; } static int s9_native_active(void) { return native; } static int menu_compact(void) { return 0; }
 static void g9_fnx_key_filter(u32 *k, u32 m) { (void)k; (void)m; } static void snap_key_filter(u32 *k) { (void)k; } static void disp_task_dead(void) {} static void hud_suspend(int a) { (void)a; }
+static u32 g9p_fn_keys[2]; static int fnp[2], fnr[2]; static void g9p_fn_key(int k, int p) { if (p) fnp[k]++; else fnr[k]++; }
 typedef struct { u32 scans, raw_keys, keys_seen, heartbeat, open; } st;
 #define S S_new
 #include "keys_new.inc"
@@ -40,6 +41,18 @@ int main(void)
     s9_enabled = 1; cfg.open_combo = 0; cfg.open_film = 3; cfg.open_lut = 0; idle();
     hold(K_MENU, 80); ck(pop() == 0x80000001u, "S9 style: held MENU = NOVA's own menu"); idle(); hold(K_MENU, 10); hold(0, 2); ck(pop() == 0x80000000u, "S9 style: short MENU = S9 menu"); idle(); hold(K_FN1, 80); ck(pop() == 0x80000002u, "S9 style: film shelf"); idle();
     cfg.open_combo = 2; cfg.open_film = 1; idle(); hold(K_MENU, 80); ck(pop() == 0x80000002u, "S9 style, film on MENU: held"); idle(); hold(K_MENU, 10); hold(0, 2); ck(pop() == 0x80000000u, "S9 style, film on MENU: short = S9 menu"); idle();
+    /* NOVA Fn A / B on a held button: runs once, the camera gets only short presses; NOVA does not open */
+    s9_enabled = 0; cfg.open_combo = 0; cfg.open_film = 3; cfg.open_lut = 2; idle();
+    static const u32 FK[2] = { K_FN3, K_FN4 };
+    for (int sw = 0; sw < 2; sw++) for (int k = 0; k < 2; k++) { g9p_fn_keys[0] = FK[sw]; g9p_fn_keys[1] = FK[!sw]; u32 key = g9p_fn_keys[k]; memset(fnp, 0, sizeof fnp); memset(fnr, 0, sizeof fnr);
+        u32 cam = hold(key, 200); ck(!cam && fnp[k] == 1 && !fnp[!k] && !fnr[k], "held: its function once, hidden from the camera"); ck(!pop() && !S_new.open, "NOVA stays closed");
+        cam = hold(0, 30); ck(!cam && fnr[k] == 1 && !fnr[!k], "released: told once, nothing replayed");
+        cam = hold(key, 20); u32 after = hold(0, 20); ck(!cam && after == key && fnp[k] == 1 && fnr[k] == 1, "a short press is the camera's own"); ck(!hold(0, 30), "and only once");
+        cam = hold(key | K_HALF, 80); ck(cam == K_HALF && fnp[k] == 2, "the shutter button is not held back"); hold(0, 30);
+        app = 2; cam = hold(key, 80); ck(cam == key && fnp[k] == 2, "playback: the button is the camera's"); hold(0, 30); app = 1;
+        hold(K_MENU, 80); ck(pop() == 0x80000000u && fnp[k] == 2, "Open NOVA still works"); hold(key, 80); ck(fnp[k] == 2 && pop() == key, "in the menu the button is the menu's"); idle(); }
+    g9p_fn_keys[0] = K_FN1; g9p_fn_keys[1] = 0; memset(fnp, 0, sizeof fnp); hold(K_FN1, 80); ck(pop() == 0x80000002u && !fnp[0], "Open Film with goes first"); idle();
+    g9p_fn_keys[0] = 0; ck(hold(K_FN3, 80) == K_FN3, "off: the button is the camera's again"); hold(0, 20);
 #ifdef KEYS_OLD
     static const u32 R[8] = { 0, 0, K_MENU, K_DISP, K_FN1, K_HALF, K_UP, K_MENU | K_HALF }; srand(23); long diff = 0; cfg.open_film = cfg.open_lut = 0;
     for (int round = 0; round < 600; round++) { cfg.open_combo = round % 3; s9_enabled = (round / 3) & 1; idle(); memset(&S_old, 0, sizeof S_old); S_old = S_new;

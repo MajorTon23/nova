@@ -28,13 +28,13 @@ typedef struct {
     int g9_night_lcd, g9_night_lcdlv, g9_night_evf, g9_night_evflv, g9_night_luma;
     int g9_af_mag, g9_af_hold, g9_af_disp, g9_af_force;
     int g9_fna_btn, g9_fna_fn, g9_fnb_btn, g9_fnb_fn, g9_lock_cursor, g9_lock_dial, g9_lock_disp, g9_rec_wb;
-    int g9_cs_slot, g9_cs_cslots, g9_boot, g9_cs_auto;   /* b21 (F.43): camera settings auto-saved and reloaded at start */
+    int g9_cs_slot, g9_cs_cslots, g9_boot, g9_cs_auto, g9_fn_press;   /* g9_fn_press: NOVA Fn on Fn1-Fn4, 0 = held, 1 = short press (replaces the camera function). b21 (F.43): camera settings auto-saved and reloaded at start */
 } config;
 /* G9P: {name, min, max} of the G9 port settings, saved / loaded with CFG_ITEMS (feat.c) */
 #define G9P_CFG_ITEMS(X) X(g9_minss,0,43) X(g9_minss_flash,0,1) X(g9_isolo,0,16) X(g9_isohi,0,22) X(g9_isohiv,0,22) X(g9_eo_multi,-6,6) X(g9_eo_centre,-6,6) X(g9_eo_spot,-6,6) \
     X(g9_night_lcd,0,1) X(g9_night_lcdlv,1,5) X(g9_night_evf,0,1) X(g9_night_evflv,1,5) X(g9_night_luma,0,1) X(g9_af_mag,0,3) X(g9_af_hold,0,1) X(g9_af_disp,0,2) X(g9_af_force,0,1) \
     X(g9_fna_btn,0,9) X(g9_fna_fn,0,30) X(g9_fnb_btn,0,9) X(g9_fnb_fn,0,30) X(g9_lock_cursor,0,1) X(g9_lock_dial,0,1) X(g9_lock_disp,0,1) X(g9_rec_wb,0,1) \
-    X(g9_cs_slot,1,10) X(g9_cs_cslots,0,1) X(g9_boot,0,1) X(g9_cs_auto,0,1)
+    X(g9_cs_slot,1,10) X(g9_cs_cslots,0,1) X(g9_boot,0,1) X(g9_cs_auto,0,1) X(g9_fn_press,0,1)
 extern config cfg;
 extern int film_wb_on, wb_shift_ab, wb_shift_gm;   /* per-film characteristic WB shift + user A/B & G/M fine-tune */
 extern int cm_l[8];                                /* HSL luminance shift per band (-50..50, applied via 9x9x9 3D LUT) */

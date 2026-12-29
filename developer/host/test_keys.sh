@@ -3,7 +3,7 @@
 set -e
 O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 cut_keys() { echo "static st S;"; sed -n '/^#define QN 32/,/^static int install_key_hook/p' "$1" | sed '$d' |
-  perl -pe "s/\b(QN|HOLD_SCANS|OP_NOVA|OP_CLASSIC|OP_FILM|OP_LUT|COMBO_KEY|combo_key|q_keys|q_head|q_tail|q_push|prev_raw|hold_scans|hold_key|hold_op|replay_bits|replay_scans|wait_release|rep_scans|combo_fired|inject_mask|bd_bits|bd_scans|nova_block_flip|p_key_inject|key_after)\b/$2_\$1/g"; }
+  perl -pe "s/\b(QN|HOLD_SCANS|OP_NOVA|OP_CLASSIC|OP_FILM|OP_LUT|OP_FN|COMBO_KEY|combo_key|q_keys|q_head|q_tail|q_push|prev_raw|hold_scans|hold_key|hold_op|replay_bits|replay_scans|wait_release|rep_scans|combo_fired|inject_mask|bd_bits|bd_scans|nova_block_flip|p_key_inject|key_after)\b/$2_\$1/g"; }
 cut_keys src/fw.c new > "$O/keys_new.inc"; D=
 if [ -n "$1" ]; then cut_keys "$1" old > "$O/keys_old.inc"; D=-DKEYS_OLD; fi
 ${CC:-cc} -O2 -w $D -I"$O" -o "$O/t" host/test_keys.c && "$O/t"

@@ -69,8 +69,8 @@ int main(int argc, char **argv)
         int ok = !memcmp(&cfg, &c0, sizeof cfg) && cfg_load_result > 0; run(20, 0); boot(); ok = ok && !memcmp(&cfg, &c0, sizeof cfg) && cfg_load_result > 0 && cfg_load_result < 3; ck(ok, "power cut during the migration: nothing lost, next start finishes it"); }
     /* 5. one flipped bit anywhere in the newer record */
     memcpy(card, snap, sizeof card); boot(); int cur = sav_cur;
-    for (int i = 0; i < 6144; i += 3) { memcpy(card, snap, sizeof card); mfile *f = mf(SAV, 0); int before = f->d[cur * 6144 + i]; f->d[cur * 6144 + i] ^= 0x10; (void)before; boot();
-        int in = i < SAV_HDR + (int)strlen((char *)f->d + cur * 6144 + SAV_HDR); if (in || cfg_load_note) ck(cfg.guides == 5 && cfg_load_note == 1, "damaged newer record: the other one, with a warning"); else ck(cfg.guides == 6 && !cfg_load_note, "padding does not matter");
+    for (int i = 0; i < 6144; i++) { memcpy(card, snap, sizeof card); mfile *f = mf(SAV, 0); int in = i < SAV_HDR + (int)strlen((char *)f->d + cur * 6144 + SAV_HDR); f->d[cur * 6144 + i] ^= 0x10; boot();   /* the length before the damage */
+        if (in || cfg_load_note) ck(cfg.guides == 5 && cfg_load_note == 1, "damaged newer record: the other one, with a warning"); else ck(cfg.guides == 6 && !cfg_load_note, "padding does not matter");
         cfg.guides = 2; run(12, 0); boot(); ck(cfg.guides == 2, "and the next save counts"); }
     /* 6. both records damaged: NOVA.CFG, then defaults */
     memcpy(card, snap, sizeof card); s = mf(SAV, 0); s->d[60] ^= 1; s->d[6144 + 60] ^= 1; boot(); ck(cfg_load_result == 3 && cfg_load_note == 2 && !memcmp(&cfg, &c0, sizeof cfg), "both damaged: the old NOVA.CFG, with a warning");
