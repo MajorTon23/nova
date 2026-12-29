@@ -288,6 +288,18 @@ Relato do testador (28/12/2026): depois de receitas aplicadas no .19 e de trocar
 - [ ] SET: o filme da tela fica carregado.
 - [ ] Troque de categoria várias vezes seguidas, rápido: a câmera não trava nem mostra a imagem com cor errada.
 
+### majorton23.24: destaque nas listas longas
+
+Relato do testador (28/12/2026): em Interface, ▲ logo ao entrar ia para a última opção e o destaque sumia.
+
+- [ ] Interface: logo ao entrar, aperte ▲. Vai para a última opção, com o destaque nela e a explicação no painel da direita.
+- [ ] Continue subindo até a primeira opção: o destaque acompanha o caminho todo.
+- [ ] Na última opção, aperte ▼: volta para a primeira, com o destaque. Repita a volta completa três vezes.
+- [ ] Segure ou aperte ▲▼ rápido, passando pelo começo e pelo fim da lista: ao parar, o destaque está na opção certa.
+- [ ] Live LUT, em uma categoria com muitos LUTs: o mesmo, com ▲ logo ao entrar.
+- [ ] O mesmo em Colour & FX, Video, Exposure & Focus, Tools, Fine-tune e About.
+- [ ] Se usar o menu clássico (Menu style): a barra acompanha a opção ao dar a volta na lista.
+
 ## Pendências para o final
 
 ### P1: às vezes o NOVA não sobe ao ligar
