@@ -864,6 +864,12 @@ static void peek_exit(void)
     if (cfg.lut != peek_saved_lut) { feat_lut_select(peek_saved_lut); lp_idx = -2; }
 }
 static int peek_film_step(int d) { shelf_step(d); if (sh_n) { load_film(sh_list[sh_target], 0); } return 1; }
+/* up / down as on the shelf: the previous / next category, its film live at once. Empty shelves are stepped over: there is nothing to try */
+static void peek_shelf_step(int d)
+{
+    int guard = 0; do shelf_switch(d); while (!sh_n && ++guard < SH_COUNT);
+    sh_drop.x = sh_drop.v = 0; peek_film_step(0);
+}
 static void key_peek(u32 k)
 {
     int s = stk[sp].scr;
@@ -878,7 +884,7 @@ static void key_peek(u32 k)
         if (s == SC_LUT) { peek_active = 0; compact = 0; if (L.n) { if (lr_kind[L.sel] == LR_LUT) lut_set(lr_val[L.sel]); else if (lr_kind[L.sel] == LR_OFF) lut_set(-1); } return; }
         peek_exit(); return;
     }
-    if (s == SC_SHELF) { if (k & K_LEFT) peek_film_step(-1); if (k & (K_RIGHT | K_DIAL)) peek_film_step(1); return; }
+    if (s == SC_SHELF) { if (k & K_LEFT) peek_film_step(-1); if (k & (K_RIGHT | K_DIAL)) peek_film_step(1); if (k & (K_UP | K_DOWN)) peek_shelf_step(k & K_UP ? -1 : 1); return; }
     if (s == SC_LUT) { int d = k & K_LEFT ? -1 : k & (K_RIGHT | K_DIAL) ? 1 : 0; if (d) { list_move(d, 0); if (lr_kind[L.sel] == LR_LUT) { feat_lut_select(lr_val[L.sel] + 1); lp_idx = -2; } else if (lr_kind[L.sel] == LR_OFF) { feat_lut_select(0); lp_idx = -2; } } return; }
     if (s == SC_PAGE) { const item *it = vr[L.sel].it; if (k & K_UP) list_move(-1, 1); if (k & K_DOWN) list_move(1, 1); if (k & K_LEFT) change(it, -1); if (k & (K_RIGHT | K_DIAL)) change(it, 1); }
 }
@@ -1018,7 +1024,7 @@ static void fire(int id, int x, int y)
 static int drag_mode(void)
 {
     int s = stk[sp].scr;
-    if (compact) return tc.axis == 1 ? M_SWIPE : M_NONE;
+    if (compact) return tc.axis == 1 ? M_SWIPE : s == SC_SHELF ? M_SHELFV : M_NONE;
     if (picker && pick_list && tc.axis == 2 && tc.y0 >= SHEET_TOP_MIN + 84) return M_SHEET;
     if (picker || confirm || adj) return M_NONE;
     if (tc.axis == 1 && tc.x0 < EDGE_W && (sp > 0 || s9_ret)) return M_EDGE;
@@ -1085,7 +1091,7 @@ void menu_touch(int x, int y, int state)
     case M_SCROLL: if (v > 150 || v < -150) L.fling = -v; else L.scroll_to = clampi(L.scroll.x >> 16, 0, list_max_scroll()); break;
     case M_SHEET: if (v > 150 || v < -150) sh_fling = -v; else sh_scroll_to = clampi(sh_scroll.x >> 16, 0, pick_list_max()); break;
     case M_SHELF: { int p = sh_pos.x - v * 65536 / 150 * 22 / 100; sh_target = clampi((p + 32768) >> 16, 0, sh_n - 1); } break;
-    case M_SHELFV: if (dy < -50 || dy > 50) shelf_switch(dy < 0 ? 1 : -1); break;
+    case M_SHELFV: if (dy < -50 || dy > 50) { if (compact) peek_shelf_step(dy < 0 ? 1 : -1); else shelf_switch(dy < 0 ? 1 : -1); } break;
     case M_EDGE: if (dx > 70) { if (stk[sp].scr == SC_LUT && lut_level > 0) menu_back(); else pop(); tap_t = now; tap_x = x; tap_y = y; } break;
     case M_SWIPE:
         if (compact) { if (dx < -50 || dx > 50) key_peek(dx < 0 ? K_RIGHT : K_LEFT); }
@@ -1780,10 +1786,11 @@ static void draw_peek(void)
         g_line8((cx - dd * 5) * 256, (cy - 12) * 256, (cx + dd * 7) * 256, cy * 256, 800, c); g_line8((cx + dd * 7) * 256, cy * 256, (cx - dd * 5) * 256, (cy + 12) * 256, 800, c);
         ui_hit(d ? SCR_W - 132 : 0, y - 16, 132, SCR_H - (y - 16), HT(T_PEEK, d), s == SC_PAGE ? HK_REPEAT : 0); }
     if (pid == HT(T_PEEK, 4)) ui_press_fill(x0 + 120, y + 6, w - 240, h - 12, 16);
-    g_textb_cfit(&F_XS, 360, y + 28, lab, C_ACCENT, 48, 400);
+    g_textb_cfit(&F_XS, 360, y + 28, lab, C_ACCENT, 48, s == SC_SHELF ? 180 : 400);
     g_textb_cfit(&F_LG, 360, y + 60, val[0] ? val : "—", C_TEXT, 0, 420);
     ui_hit(132, y - 16, SCR_W - 264, SCR_H - (y - 16), HT(T_PEEK, 4), 0);
-    if (!touch_mode) { g_textb(&F_XS, x0 + 120, y + 28, (s == SC_SHELF || s == SC_LUT) ? "TRY LIVE" : s == SC_RECIPE ? "PLAY  COMPARE" : "", C_TEXT3, 24); g_textb_r(&F_XS, x0 + w - 120, y + 28, "DISP", C_TEXT3, 24); }
+    if (s == SC_SHELF) { g_tri(x0 + 125, y + 23, 7, 3, C_TEXT2); g_tri(x0 + 137, y + 23, 7, 1, C_TEXT2); g_textb_fit(&F_XS, x0 + 150, y + 28, shelf_names[sh_group], C_TEXT2, 24, 100); }   /* up / down: the category */
+    if (!touch_mode) { g_textb(&F_XS, x0 + 120, y + 28, s == SC_LUT ? "TRY LIVE" : s == SC_RECIPE ? "PLAY  COMPARE" : "", C_TEXT3, 24); g_textb_r(&F_XS, x0 + w - 120, y + 28, "DISP", C_TEXT3, 24); }
 }
 /* ---------------------------------------------------------------- sheets (fos_ui.c ui_sheet; touch pass: big options)
  * picker: a grid of 72 px chips for short lists, a scrolling list of 76 px rows for long ones; risky items ask Apply /

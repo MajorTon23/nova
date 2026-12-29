@@ -2,6 +2,8 @@
  * memory and a model of the camera's Photo Style tables: a preview must change the picture, and leaving the picker in any
  * way must put back exactly the look from before. Run: sh host/test_recipes.sh <NOVALUTS.BIN> */
 #include "../src/feat.c"
+#include "../src/can.h"
+#include "../src/filmdb.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -121,6 +123,20 @@ int main(int argc, char **argv)
                int o = slot == 1 ? 0 : 1; cfg.look = f2; cfg.lut = 0; feat_apply_look(); menu_recipe_open(); run(200); feat_recipe_select(o); run(200); menu_key(K_MENU, 0); run(60); ck(feat_recipe_remove() == RECIPE_E_OK && cfg.look == f2 && !feat_look_adjusted(), "the next recipe comes off clean"); }
     }
     feat_defaults(); memset(rb, 0, sizeof rb); feat_apply_look(); recipe_applied = -1; feat_apply_look();
+    /* Try live on the film shelf: up / down go through the categories, empty ones are stepped over, and leaving puts the look back */
+    for (int fav = 0; fav < 2; fav++) for (int way = 0; way < 4; way++) for (int dir = 0; dir < 2; dir++) {
+        feat_defaults(); s9_enabled = 0; recipe_applied = -1; cfg.look = f2; cfg.t_contrast = 10; feat_apply_look(); if (fav != fav_film(fl)) fav_film_toggle(fl); run(60); seen was = snapshot(); int nr = feat_recent_count(), r0 = nr ? feat_recent_get(0) : -1;
+        menu_open_at(0); run(400); menu_key(K_DISP, 0); run(200); ck(menu_compact(), "try live"); int first = cfg.look, got = 0, hops = 0, favs = 0;
+        do { int touch = way == 3; if (touch) { menu_touch(360, dir ? 120 : 320, 1); for (int i = 1; i <= 10; i++) { tick += 16; menu_tick(tick); menu_touch(360, (dir ? 120 : 320) + (dir ? 20 : -20) * i, 3); } menu_touch(360, dir ? 320 : 120, 2); } else menu_key(dir ? K_UP : K_DOWN, 0);
+             run(200); ck(menu_compact(), "still in try live"); int f = cfg.look, sel = menu_test_sel(); hops++; got |= 1 << (f > 0 ? can_spec(f)->shelf : SH_LUMIX); favs += f == fl;
+             plan *p = (plan *)cur_plan; ck(!f || (p && (!p->lut_on || looks[f - 1].lut >= 0)), "the film of the category is live");
+             menu_key(K_RIGHT, 0); run(100); ck(menu_test_sel() == sel + 1 ? cfg.look != f : cfg.look == f, "left / right: a film of the same category"); menu_key(K_LEFT, 0); run(100); } while (hops < 12);
+        ck((got & 0x7e) == 0x7e, "every built-in category was reached"); ck(!fav || favs, "Favorites too"); ck(feat_recent_count() == nr && (!nr || feat_recent_get(0) == r0), "trying does not enter Recent");
+        int f = cfg.look;
+        if (way == 1) { menu_key(K_MENU, 0); run(300); ck(cfg.look == f, "SET keeps the film"); ck(f <= 0 || feat_recent_get(0) == f, "and it enters Recent"); menu_close(); run(60); }
+        else { if (way == 2) menu_key(K_HALF, 0); else menu_key(K_DISP, 0); run(300); ck(cfg.look == f2, "the film from before"); menu_close(); run(60); seen e = snapshot(); ck(eq(&e, &was), "exactly the look from before"); }
+    }
+    if (fav_film(fl)) fav_film_toggle(fl);
     /* refused hooks */
     feat_defaults(); s9_enabled = 0; feat_apply_look(); seen was = snapshot(); gr_ok = 0; menu_recipe_open(); run(200); feat_recipe_select(0); run(200); ck(feat_recipe_commit(0) == RECIPE_E_APPLY, "grain hook refused: not applied"); { seen e = snapshot(); e.c.grain = was.c.grain; ck(eq(&e, &was), "grain hook refused: old look"); } menu_close();
     rec = 1; ck(menu_recipe_open() < 0 && !menu_is_open(), "not while recording"); rec = 0;
