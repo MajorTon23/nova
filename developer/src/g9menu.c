@@ -106,6 +106,17 @@ static int night_apply(void)
     if (r < 0) { night_on = 0; st("Night mode: ", err_text(r)); return r; }
     night_on = 1; st(c.lcd_on && c.evf_on ? "Night mode: monitor + LVF" : c.lcd_on ? "Night mode: monitor" : "Night mode: LVF", 0); return 0;
 }
+/* NOVA Fn "Night mode": switches the two menu settings themselves, so the menu always shows what is on and can switch it off too.
+ * On = the outputs that were on last (both the first time). g9_night_toggle() refused as long as the menu had never switched it on. */
+static volatile int night_req; static int night_sel = 3;
+static void night_fn(void)                                   /* NOVA's task */
+{
+    int cur = !!cfg.g9_night_lcd | !!cfg.g9_night_evf << 1, to = cur ? 0 : night_sel;
+    if (cur) night_sel = cur;
+    cfg.g9_night_lcd = to & 1; cfg.g9_night_evf = to >> 1;
+    if (night_apply() < 0) { cfg.g9_night_lcd = cfg.g9_night_evf = 0; }
+    feat_note(status, 1800);
+}
 void g9p_night_changed(const item *it) { (void)it; night_apply(); menu_toast(status, 1600); }
 const char *g9p_inf_night(const item *it) { (void)it; return (cfg.g9_night_lcd || cfg.g9_night_evf) ? (night_on || g9_night_active() ? "On" : "Set") : "Off"; }
 
@@ -147,6 +158,7 @@ static int fn_run(int k)                                     /* UI task */
     if (!id) return 1;
     if (id == G9P_FN_OPEN_NOVA) { nova_request_open(); r = 1; }                                    /* only flags NOVA's task (UI task context) */
     else if (id == G9P_FN_RECIPE) { nova_request_recipe(); r = 1; }
+    else if (id == G9FN_NIGHT_MODE) { night_req = 1; r = 1; }                                      /* g9p_tick: NOVA's task */
     else r = g9_fn_run(id, 1);
     fn_last_id = id; fn_last_r = r; fn_seq++;
     return 1;
@@ -326,6 +338,7 @@ void g9p_tick(u32 now, int menu_open)
     static u32 slow;
     (void)menu_open;
     if (!booted) { booted = 1; if (cfg.g9_boot) { ae_apply(); night_apply(); fn_apply(); } }
+    if (night_req) { night_req = 0; night_fn(); }
     if (now - slow >= 150) {
         slow = now;
         if (night_on) g9_night_poll();
