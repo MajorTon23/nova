@@ -97,6 +97,7 @@ void hud_remove(void);                    /* erase our pixels (both buffers), re
 #define HUD_SIG_MASK  0x03030303u
 #define HUD_SIG       0x01020102u
 int  hud_native_px(int x, int y, int w, int h);          /* pixels of the camera in this rect of the shown buffer */
+int  hud_touch_at(int x, int y, int w, int h);           /* a touch area of the camera overlaps this rect (monitor) */
 int  hud_showing(const hud_elem *e);        /* 1 = e's pixels are in the displayed buffer now */
 int  hud_installed(void);
 void hud_recheck(void);                   /* warm restart: site holds the original bytes again -> not installed */
@@ -121,6 +122,7 @@ void hud_tick(u32 now_ms);                /* NOVA task, every 10..30 ms: visibil
 /* layout queries */
 int  hud_style(void);                     /* HUD_ST_* bits of the active shooting screen, 0 = not a plain shooting screen */
 int  hud_hidden_reason(void);             /* HUD_HIDE_*: why NOVA elements are hidden now (NONE = shown) */
+/* only with -DHUD_LAYOUT (test/hud) */
 int  hud_layout(void);                    /* recompute rects for the current style; returns number placed */
 int  hud_native_boxes(int *xywh, int max);/* native element boxes of the current style (LCD coords): touch regions + table */
 int  hud_rect_free(int x, int y, int w, int h);   /* 1 = no native box overlaps */

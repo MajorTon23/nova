@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .34 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .35 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -412,6 +412,18 @@ No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas proc
 - [ ] Obturador mecânico: desligue e ligue. "NOVA ready" aparece no lugar de sempre.
 - [ ] "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
 - [ ] "Frame guide" em 1:1 e "Outside the frame" em 40%: a área escura passa por trás das cápsulas. Ponha a bateria em Off e feche o menu: não fica buraco no escuro.
+
+### majorton23.35: bateria embaixo do ícone da bateria
+
+- [ ] Bateria em "Always": a cápsula aparece à direita, embaixo do ícone de bateria da câmera, abaixo da linha do ponto de foco, do Wi-Fi e do estabilizador.
+- [ ] Meio disparo, 5 vezes, com foco bom e com foco ruim: o ponto verde aparece inteiro acima dela, e ela não sai do lugar.
+- [ ] Abra o menu touch do lado direito (o do Fn): ela passa para a esquerda, embaixo da cápsula do filme. Fica lá enquanto o menu estiver aberto.
+- [ ] Feche o menu touch: em cerca de meio segundo ela volta para baixo da bateria. Repita 5 vezes, sem sobrar pedaço em nenhum dos dois lugares.
+- [ ] Abra cada uma das abas do menu touch. Se alguma cobrir a cápsula sem que ela mude de lado, fotografe.
+- [ ] Incline a câmera com o nível ligado e troque os tipos de grade: ela não muda de lugar.
+- [ ] Olhe pelo visor: embaixo do ícone de bateria do visor.
+- [ ] Grave 10 segundos com a moldura vermelha ligada: cápsula inteira, e a moldura também.
+- [ ] Bateria em Off: some dos dois lugares.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

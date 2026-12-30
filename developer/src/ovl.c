@@ -123,23 +123,37 @@ static void safe_update(void)
     }
     hud_unlock(irq);
 }
-/* film chip and battery tag: always at the far left, one above the other, in the corner between the camera's top icon row
- * (to y 62) and its left icon column (from 116). The 2.39:1 guide of a 3:2 or 16:9 picture (y 89) runs between the two, the
- * lines of the camera's grids (120, 160) below them. They lie under the camera's icons and lines, so neither the Guide Line
- * nor the level gauge hides or moves them. Viewfinder: same spot of its 1280 x 720. The start-up chip keeps its place at
- * the top, or one below the second icon row when icons are there (electronic shutter). */
+/* film chip: always at the far left, between the camera's top icon row (to y 62) and its left icon column (from 116). The
+ * battery tag has two fixed places: under the camera's battery icon, below the row (y 62..124) of the focus / recording dot,
+ * Wi-Fi and stabiliser icons and above the touch tabs (from 162); and, while the camera's touch panel or its icons fill
+ * that place, under the film chip. Both lie under the camera's icons and lines, so neither the Guide Line nor the level gauge
+ * hides or moves them. Viewfinder: same spots of its 1280 x 720 (battery icon x 1126..1210). The start-up chip keeps its
+ * place at the top, or one below the second icon row when icons are there (electronic shutter). */
 #define TAG_X(evf)  ((evf) ? 16 : 8)
 #define TAG_Y(evf)  ((evf) ? 96 : 64)
+#define BAT_X(evf)  ((evf) ? 1124 : 624)
+#define BAT_Y 126
 static int in_tags(int x, int y, int w, int h)               /* a solid that crosses a tag's place must lie under it */
 {
-    static const short Z[4][4] = { { 8, 64, 176, 48 }, { 16, 96, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H } };
-    for (int i = 0; i < 4; i++) if (x < Z[i][0] + Z[i][2] && Z[i][0] < x + w && y < Z[i][1] + Z[i][3] && Z[i][1] < y + h) return 1;
+    static const short Z[6][4] = { { 8, 64, 176, 48 }, { 16, 96, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H },
+                                   { BAT_X(0), BAT_Y, BATT_W, BATT_H }, { BAT_X(1), BAT_Y, BATT_W, BATT_H } };
+    for (int i = 0; i < 6; i++) if (x < Z[i][0] + Z[i][2] && Z[i][0] < x + w && y < Z[i][1] + Z[i][3] && Z[i][1] < y + h) return 1;
     return 0;
 }
 static void put(hud_elem *e, int x, int y)
 {
     if (!e || (e->placed && e->x == x && e->y == y)) return;
-    u32 irq; hud_lock(&irq); hud_place(e, x, y); hud_unlock(irq);
+    u32 irq; hud_lock(&irq); e->x = x; e->y = y; e->placed = 1; hud_unlock(irq);   /* the viewfinder is wider than hud_place allows */
+}
+/* 1 = the battery tag's place under the battery icon is taken: a touch panel over the icon or the tag, or more pixels than
+ * lines make (two crossing grid lines: 260). Leaves at once, comes back when it was free for 0.4 s: no jumping to and fro */
+static int batt_aside(int evf, u32 now)
+{
+    static int side; static u32 t0;
+    if (hud_hidden_reason()) { t0 = now; return side; }
+    int hit = (!evf && hud_touch_at(640, 8, 80, BAT_Y + BATT_H - 8)) || hud_native_px(BAT_X(evf), BAT_Y, BATT_W, BATT_H) > 500;
+    if (hit == side) t0 = now; else if (hit || now - t0 >= 400) { side = hit; t0 = now; }
+    return side;
 }
 static void batt_update(void)
 {
@@ -194,7 +208,7 @@ void ovl_tick(u32 now)
     { int evf = p_peek32(ACT_OUT) == 1, boot = (k & 0xff) == 5 || (k & 0xff) == 6; static int low;
       if (!boot) low = 0; else if (!low && !hud_hidden_reason() && hud_native_px(CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H) > 120) low = 1;   /* an icon, not a grid line */
       if (boot) put(e_chip, CHIP_BOOT_X, low ? CHIP_BOOT_LOW : CHIP_BOOT_Y); else put(e_chip, TAG_X(evf), TAG_Y(evf));
-      put(e_batt, TAG_X(evf), TAG_Y(evf) + CHIP_H + 4); }
+      if (batt_mode) { if (batt_aside(evf, now)) put(e_batt, TAG_X(evf), TAG_Y(evf) + CHIP_H + 4); else put(e_batt, BAT_X(evf), BAT_Y); } }
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
     if (e_batt) batt_update();
     /* recording frame */

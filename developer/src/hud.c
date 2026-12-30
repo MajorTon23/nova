@@ -324,6 +324,7 @@ static void task_write(hud_elem *e, u32 now, u32 fb, int b, int hidden, u32 s0)
 #define S2_BASE  0x01f5d0c8u       /* UI/camera working struct S2 */
 /* DISP. mode S+0x197: 1 info, 3 info+hist, 0 none, 12/13 info+gauge(+hist), 11 gauge, 10 black */
 #define IMG_TAB  0x03dfc1acu       /* image rects {y0,y1,x0,x1} logical, LCD monitor style; 0x9f4888 */
+#ifdef HUD_LAYOUT
 typedef struct { short x, y, w, h; } box;
 /* native element bands, info on, monitor style, px (layout table pb1 0xb50cca, decoded in tmp/dayHUD/layout/) */
 static const box NB_INFO[] = {
@@ -345,6 +346,7 @@ static const pos C_AUDIO_PHOTO[] = { { 608, 224 }, { 208, 404 } };
 static const pos C_CHIP_INFO[]   = { { 208, 122 }, { 208, 226 } };
 static const pos C_CHIP_NOINFO[] = { { 208,  10 }, { 208, 122 } };
 static const pos C_SCOPE[]       = { { 384, 116 }, { 384,   8 }, { 208, 224 } };
+#endif
 
 int hud_style(void)
 {
@@ -371,6 +373,21 @@ void hud_image_rect(int *x0, int *y0, int *x1, int *y1)
     default:    *x0 = 40;  *y0 = 0;  *x1 = 680; *y1 = 480; break;
     }
 }
+/* 1 = a touch area of the camera (its tabs, an open touch panel) overlaps the rect now; the picture itself does not count */
+int hud_touch_at(int x, int y, int w, int h)
+{
+    for (int i = 0; i < TOUCH_N; i++) {
+        u32 r = TOUCH_REC + (u32)i * 0x254; u8 cnt = p_peek8(r + 4);
+        if (p_peek16(r) == 0xffff || p_peek16(r + 2) == 0x1001 || cnt > 48) continue;
+        for (u32 k = r + 6; cnt; cnt--, k += 8) {                        /* logical 360x240, inclusive */
+            int x0 = p_peek16(k), y0 = p_peek16(k + 2), x1 = p_peek16(k + 4), y1 = p_peek16(k + 6);
+            if (x1 < x0 || y1 < y0 || x1 > 360 || y1 > 240 || (x1 - x0 >= 300 && y1 - y0 >= 200)) continue;
+            if (x0 * 2 < x + w && x < x1 * 2 + 2 && y0 * 2 < y + h && y < y1 * 2 + 2) return 1;
+        }
+    }
+    return 0;
+}
+#ifdef HUD_LAYOUT                            /* free-place search: NOVA's elements all have fixed places now (test/hud still builds it) */
 static int touch_boxes(int *xywh, int max)
 {
     int n = 0;
@@ -438,6 +455,7 @@ int hud_layout(void)
     }
     return placed;
 }
+#endif
 int hud_add_hline(int id, int x0, int x1, int y, int thick, int seg, u32 *sprite)
 {
     int n = 0;
@@ -509,7 +527,12 @@ void hud_tick(u32 now)
 {
     if (!installed) return;
     int st = hud_style();
-    if (st != cur_style) { cur_style = st; hud_layout(); }
+    if (st != cur_style) {
+        cur_style = st;
+#ifdef HUD_LAYOUT
+        hud_layout();
+#endif
+    }
     int any_active = 0;
     for (int i = 0; i < n_elem; i++) {
         hud_elem *e = &E[i];
