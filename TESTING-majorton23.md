@@ -1,5 +1,9 @@
 # Testes na câmera: NOVA majorton23 (GX85, firmware 1.3)
 
+## Situação em 30/12/2026
+
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+
 ## Antes do primeiro teste
 
 1. Copie todo o cartão, menos `DCIM`, para `~/nova-backup/elaina-<data>/`.
@@ -345,15 +349,17 @@ Relato do testador (29/12/2026, .26): segurar aciona o NOVA e o toque rápido fa
 
 Relato do testador (30/12/2026, .27): todos os itens do Fn aprovados, menos o Night mode, que não mudava nada. O atalho só funcionava depois de a opção ter sido ligada uma vez pelo menu.
 
-- [ ] NOVA Fn A em Fn4 com "Night mode". Feche o menu e **segure** Fn4: a tela fica vermelha e aparece o aviso "Night mode: monitor + LVF".
-- [ ] Segure de novo: a cor volta ao normal, com o aviso "Night mode off".
-- [ ] Ligue pelo Fn e abra Interface > Night mode: "Monitor in red" e "LVF in red" estão ligados. Desligue os dois ali: a cor volta ao normal.
-- [ ] Só pelo menu, sem o Fn: ligue "Monitor in red". A tela fica vermelha? Se não ficar, o problema é a opção, e não o atalho. Resultado: ____
-- [ ] Com o Night mode ligado, olhe pelo visor (LVF): também fica vermelho. Ao afastar o olho, a tela continua vermelha.
-- [ ] Tire uma foto com ele ligado e veja no computador: a foto sai com as cores normais. Só a tela fica vermelha.
-- [ ] Desligue, espere 10 segundos com o menu fechado, tire a bateria e ligue: a tela está com as cores normais.
+- [x] NOVA Fn A em Fn4 com "Night mode". Feche o menu e **segure** Fn4: a tela fica vermelha e aparece o aviso "Night mode: monitor + LVF".
+- [x] Segure de novo: a cor volta ao normal, com o aviso "Night mode off".
+- [x] Ligue pelo Fn e abra Interface > Night mode: "Monitor in red" e "LVF in red" estão ligados. Desligue os dois ali: a cor volta ao normal.
+- [x] Só pelo menu, sem o Fn: ligue "Monitor in red". A tela fica vermelha? Se não ficar, o problema é a opção, e não o atalho. Resultado: ____
+- [x] Com o Night mode ligado, olhe pelo visor (LVF): também fica vermelho. Ao afastar o olho, a tela continua vermelha.
+- [x] Tire uma foto com ele ligado e veja no computador: a foto sai com as cores normais. Só a tela fica vermelha.
+- [x] Desligue, espere 10 segundos com o menu fechado, tire a bateria e ligue: a tela está com as cores normais.
 
-### Snap focus (veio do projeto original, ainda sem teste nesta câmera)
+### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
+
+O testador não tem como calibrar a lente e não vai usar por enquanto. O recurso move o motor de foco e vem desligado.
 
 - [ ] **Calibrar 2 m.** Em MF, com o objeto em foco, use "Calibrate current slot". Aparece "Saved 2.0m = " e um número, e o quadro 2.0m do painel ao lado mostra esse número. Número: ____
 - [ ] **Calibrar 5 m.** Repita com outro objeto, a 5 metros, e "Snap distance" em 5.0m. O número é diferente do de 2 m. Número: ____
