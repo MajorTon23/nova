@@ -11,7 +11,8 @@
 > [!NOTE]
 > **NOVA majorton23** is an unofficial, personal fork of [NOVA](https://github.com/frxncyyy/nova) by frxncyyy,
 > built on the [Elaina0510 fork](https://github.com/Elaina0510/nova) and tested on a Lumix GX85 with firmware 1.3.
-> It is not affiliated with or endorsed by Panasonic, frxncyyy or Elaina0510, and it publishes no builds.
+> It is not affiliated with or endorsed by Panasonic, frxncyyy or Elaina0510.
+> Ready-to-use card files are on the [Releases page](https://github.com/MajorTon23/nova/releases). **Before using them, prepare your camera once with the official [NOVA Installer](https://github.com/frxncyyy/nova#getting-started) from frxncyyy/nova**; then copy this fork's files to the card.
 > For the official project, releases and support, go to [frxncyyy/nova](https://github.com/frxncyyy/nova).
 > What this fork adds, and who it credits: [This fork](#this-fork-majorton23).
 > The rest of this page is the original NOVA README.
@@ -35,6 +36,15 @@ Everything above was tested on one Lumix GX85 with firmware 1.3.
 > [!WARNING]
 > **Snap focus has not been tested in this fork.** It comes from the Elaina0510 fork (by Justyou-offical), drives the lens's
 > focus motor and needs a calibration for each lens. It is off by default. Use it at your own risk.
+
+### Install this fork
+
+1. **Prepare the camera once** with the official [NOVA Installer](https://github.com/frxncyyy/nova#getting-started) by frxncyyy. This fork does not replace it.
+2. **Back up the card**: copy everything except `DCIM` to your computer.
+3. **Copy the files** inside `CARD/` of [this fork's release](https://github.com/MajorTon23/nova/releases) to the top level of the card, then take the battery out for 10 seconds. Your LUTs and settings stay.
+4. **To go back**, copy `NOVA12.BIN`, `NOVA13.BIN` and `NOVALUTS.BIN` from the backup and take the battery out for 10 seconds.
+
+Full instructions, in English and Portuguese: [README-INSTALL.txt](docs/majorton23/README-INSTALL.txt). There are no Chinese menus in this fork.
 
 <p align="center">
   <a href="https://github.com/frxncyyy/nova"><img alt="Fork of NOVA" src="https://img.shields.io/badge/fork%20of-NOVA-555?style=flat-square"></a>
@@ -224,7 +234,7 @@ installer again for updates. Details: [docs/using-nova.md#updating](docs/using-n
 
 ## Download
 
-*This fork publishes no builds. The downloads below are the official NOVA releases by frxncyyy, which do not include this fork's changes.*
+*The downloads below are the official NOVA releases by frxncyyy, which do not include this fork's changes. This fork's card files are on [its own Releases page](https://github.com/MajorTon23/nova/releases); see [Install this fork](#install-this-fork).*
 
 Download **[NOVA 1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)** from the
 [Releases page](https://github.com/frxncyyy/nova/releases): `NOVA-1.0.0.zip` (NOVA itself, for updates), the
