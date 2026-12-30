@@ -121,18 +121,17 @@ static void safe_update(void)
     hud_unlock(irq);
 }
 /* battery tag. Monitor: hud_layout()'s free place at the right. Viewfinder: there that place would be the middle of the
- * picture, so the same spot at its own right edge, or the next one while camera icons are there. */
+ * picture, so the same spot at its own right edge. hud_seek() moves it (and the chip) while something of the camera is there. */
 static void batt_update(u32 now)
 {
-    static const short EVF[3][2] = { { 1152, 336 }, { 1152, 280 }, { 368, 636 } };
-    static int evf, at; static u32 since; char t[8]; int on = batt_tag(t), v = p_peek32(ACT_OUT) == 1;
+    static int evf; char t[8]; int on = batt_tag(t), v = p_peek32(ACT_OUT) == 1;
     if (on && on != batt_on) { for (int i = 0; i < 8; i++) { batt_txt[i] = t[i]; if (!t[i]) break; } batt_on = on; hud_invalidate(e_batt); }
-    if (!evf || !on || hud_showing(e_batt)) since = now; else if (now - since >= 1000) { since = now; at = (at + 1) % 3; evf = -1; }
     if (v != evf) { u32 irq; hud_lock(&irq);
-        if (v) { e_batt->slot = HUD_SLOT_FIXED; e_batt->x = EVF[at][0]; e_batt->y = EVF[at][1]; e_batt->placed = 1; }
+        if (v) { e_batt->slot = HUD_SLOT_FIXED; e_batt->x = HUD_EVF_X; e_batt->y = HUD_EVF_Y; e_batt->placed = 1; }
         else { e_batt->slot = HUD_SLOT_AUDIO; e_batt->placed = 0; }
         hud_unlock(irq); evf = v; if (!v) hud_layout(); }
     if ((e_batt->want != 0) != (on != 0)) hud_show(e_batt, on != 0);
+    for (int i = 0; i < 2; i++) hud_seek(e_batt, now, v);
 }
 int ovl_ready(void) { return ready; }
 /* install the present hook (once) and register the elements; 0 = HUD not available (overlays stay off) */
@@ -187,6 +186,7 @@ void ovl_tick(u32 now)
           else { e_chip->slot = HUD_SLOT_CHIP; e_chip->placed = 0; }
           hud_unlock(irq); chip_fixed = boot; if (boot != 1) hud_layout(); } }
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
+    if (e_chip && e_chip->slot == HUD_SLOT_CHIP) for (int i = 0; i < 2; i++) hud_seek(e_chip, now, p_peek32(ACT_OUT) == 1);
     if (e_batt) batt_update(now);
     /* recording frame */
     int rf = cfg.rec_frame2 && p_recording(); rec_layout(p_peek32(ACT_OUT) == 1);

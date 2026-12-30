@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29, o .30 e o .31 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29, o .30, o .31 e o .32 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -396,6 +396,18 @@ No visor a moldura ficava pequena, e os ícones da câmera na borda escondiam pe
 - [ ] Com "Frame guide", "Safe area", a cápsula do filme e a da bateria ligados, grave: tudo continua no lugar.
 - [ ] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
 - [ ] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
+
+### majorton23.32: cápsulas com a grade da câmera ligada
+
+Com a Guide Line da câmera ligada, a linha passava por dentro da cápsula do filme e ela não aparecia. A da bateria só aparecia no meio disparo. Agora as duas procuram o espaço livre mais perto.
+
+- [ ] Guide Line da câmera ligada (Custom > Monitor / Display), com um filme ou LUT escolhido e a bateria em "Always". Feche o menu e espere 3 segundos: as duas cápsulas aparecem, sem cobrir nenhuma linha nem ícone.
+- [ ] Repita com cada um dos tipos de grade da câmera.
+- [ ] Aperte até o meio disparo e solte, 3 vezes: as cápsulas não ficam pulando de lugar.
+- [ ] Abra e feche o menu da câmera: as duas voltam em até 3 segundos.
+- [ ] Repita a primeira linha pelo visor.
+- [ ] Com a grade, "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
+- [ ] Desligue a Guide Line, abra e feche o menu: as cápsulas voltam ao lugar de sempre. Ligue a grade de novo, se quiser.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

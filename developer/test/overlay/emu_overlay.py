@@ -43,8 +43,9 @@ def viewfinder():
     c = Cam(batt=1, evf=1); c.go(); check('viewfinder: at its right edge %s' % (tag(c),), tag(c) == at(1152, 336))
     c.out(0); c.go(); a = tag(c, 0), tag(c, 1); c.out(1); c.go(); check('monitor and back: one tag each time, nothing left behind', a == (at(608, 224),) * 2 and tag(c, 0) == tag(c, 1) == at(1152, 336))
 def under_icons():
-    c = Cam(batt=1, evf=1); c.native = [(1160, 340, 40, 30)]; c.go(50); check('viewfinder, camera icons in its place: next place %s, icons whole' % (tag(c),), tag(c) == at(1152, 280) and native_ok(c))
-    c = Cam(batt=1); c.native = [(620, 230, 40, 30)]; c.go(20); check('monitor, a camera icon in its place: the icon wins', tag(c) is None and native_ok(c)); c.native = []; c.go(20); check('and it comes back', tag(c) == at(608, 224))
+    c = Cam(batt=1, evf=1); c.native = [(1160, 340, 40, 30)]; c.go(50); check('viewfinder, camera icons in its place: next place %s, icons whole' % (tag(c),), tag(c) == at(1072, 336) and native_ok(c))
+    c = Cam(batt=1); c.native = [(620, 230, 40, 30)]; c.go(20); check('monitor, a camera icon in its place: it moves beside it %s, the icon whole' % (tag(c),), tag(c) == at(532, 224) and native_ok(c)); c.native = []; c.go(20); check('icon gone: it does not jump back', tag(c) == at(532, 224))
+    c.w32(0x1d6dbd4, 2); c.go(6); c.w32(0x1d6dbd4, 1); c.go(12); check('after a menu: its usual place again', tag(c) == at(608, 224))
 def hidden():
     c = Cam(batt=1); c.go(); c.w32(0x1d6dbd4, 2); c.go(6); a = clean(c); c.w32(0x1d6dbd4, 1); c.go(12); check('camera menu or playback: hidden, then back', a and tag(c) == at(608, 224))
 def together():
@@ -81,7 +82,33 @@ def with_all(g, asp):                                               # guides, da
 def all_1(): with_all(1, 0x200); with_all(3, 0x100)
 def all_2(): with_all(6, 0x200); with_all(7, 0x100)
 def all_3(): with_all(8, 0x300); with_all(5, 0x200)
-CASES = 'battery mains viewfinder under_icons hidden together frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
+# the camera's own Guide Line (thirds, 4 x 4 with diagonals, a cross), with touch tabs and icon rows: both tags stay visible, no pixel of the camera changed
+def lines(kind, w, h, x0, x1, y0, y1):
+    a, b = x1 - x0, y1 - y0; out = []; v = lambda x: out.append((x, y0, 2, b)); z = lambda y: out.append((x0, y, a, 2))
+    if kind == 'thirds': [(v(x0 + a * i // 3), z(y0 + b * i // 3)) for i in (1, 2)]
+    if kind == 'diagonals':
+        [(v(x0 + a * i // 4), z(y0 + b * i // 4)) for i in (1, 2, 3)]
+        for i in range(0, a - 2, 2): y = y0 + b * i // a; out += [(x0 + i, y, 2, 2), (x0 + i, y1 - 2 - (y - y0), 2, 2)]
+    if kind == 'cross': v(x0 + a * 2 // 5); z(y0 + b * 11 // 40)
+    return out
+def grid(kind):
+    for evf in (0, 1):
+        for asp, r in ((0x100, (40, 680, 0, 480)), (0x200, (0, 720, 0, 480)), (0x300, (0, 720, 38, 442))):
+            w, h = (1280, 720) if evf else (720, 480); x0, x1, y0, y1 = r[0] * w // 720, r[1] * w // 720, r[2] * h // 480, r[3] * h // 480
+            for movie in (0, 1):
+                c = Cam(guides=1, safe=1, frame=1, batt=1, evf=evf, movie=movie, aspect=asp); c.w32(SYM['test_note'], 1); s = lambda x, y, a, b: (x * w // 720, y * h // 480, a * w // 720, b * h // 480)
+                c.native = lines(kind, w, h, x0, x1, y0, y1) + [s(8, 8, 706, 40), s(100, 66, 300, 40), s(8, 116, 64, 108), s(640, 170, 80, 60), s(640, 240, 80, 60), s(8, 440, 704, 30)]
+                c.go(60); p = c.px(); t, n = tag(c), box(p, lambda v: v == 0x80808080); c.go(40); same = (t, n) == (tag(c), box(c.px(), lambda v: v == 0x80808080))
+                nat = all(all(p[q * W + x] == ICON and p[q * W + x + a - 1] == ICON for q in (y, y + d - 1)) for x, y, a, d in c.native)
+                check('%s, %s, %s, picture %x: battery %s, film chip %s wide %s' % (kind, 'viewfinder' if evf else 'monitor', 'video' if movie else 'photo', asp >> 8, t and t[:2], n and n[:2], n and n[2] - n[0]), t and n and t[4] == 1760 and n[4] in (4224, 120 * 24) and nat and same)
+def narrow():
+    c = Cam(aspect=0x200); c.w32(SYM['test_note'], 1); f = lambda: (lambda n: n and (n[0], n[1], n[4]))(box(c.px(), lambda v: v == 0x80808080)); c.go(); a = f()
+    c.native = [(x, 0, 2, 480) for x in range(130, 720, 130)]; c.go(80); b = f(); c.native = []; c.w32(0x1d6dbd4, 2); c.go(6); h = clean(c); c.w32(0x1d6dbd4, 1); c.go(12)
+    check('film chip: no room for its width, narrower %s; full width again after a menu' % (b,), a == (208, 122, 4224) and b and b[2] == 120 * 24 and h and f() == a)
+def grid_1(): grid('thirds')
+def grid_2(): grid('diagonals')
+def grid_3(): grid('cross')
+CASES = 'narrow grid_1 grid_2 grid_3 battery mains viewfinder under_icons hidden together frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
 if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(E.fails != 0)
     from concurrent.futures import ThreadPoolExecutor

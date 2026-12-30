@@ -92,6 +92,9 @@ enum { HUD_HIDE_NONE = 0, HUD_HIDE_APP, HUD_HIDE_SCREEN, HUD_HIDE_MESSAGE, HUD_H
 #define HUD_E_LATER -20                    /* the screen surface is not there yet: ask again */
 int  hud_install(void);                   /* verify firmware, install the display funnel (disp.c); 1 = installed, <0 = refused */
 void hud_remove(void);                    /* erase our pixels (both buffers), restore the firmware */
+void hud_seek(hud_elem *e, u32 now, int evf);   /* the camera uses e's place: move it to the nearest free one */
+#define HUD_EVF_X 1152                /* usual place of the battery tag in the viewfinder (1280 x 720) */
+#define HUD_EVF_Y 336
 int  hud_showing(const hud_elem *e);        /* 1 = e's pixels are in the displayed buffer now */
 int  hud_installed(void);
 void hud_recheck(void);                   /* warm restart: site holds the original bytes again -> not installed */

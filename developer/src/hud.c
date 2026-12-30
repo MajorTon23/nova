@@ -502,6 +502,52 @@ void hud_tick(u32 now)
     }
 }
 
+/* A small tag (chip, battery) whose place the camera keeps using -- the camera's own Guide Line runs through it, touch tabs --
+ * looks for the nearest free one. Menu closed, every tick; one strip of the shown buffer per call (read only, < 26,000 px),
+ * rows from its usual height outwards. First clear of the icon bands and touch areas too, then any empty pixels. It stays
+ * where it is until something of the camera comes there; after a menu it starts again from its usual place. Nowhere at all
+ * (4 x 4 grid with diagonals): the chip tries again narrower, a long name is cut with an ellipsis. */
+#define SEEK_W 120
+void hud_seek(hud_elem *e, u32 now, int evf)
+{
+    static struct { u32 since; short n, moved; } K[2]; static short narrow[2];                  /* narrow: the full width while it is narrower */
+    if (!e || !installed || e->id < 1 || e->id > 2) return;
+    int q = e->id - 1, W = evf ? 1280 : SCR_W, H = evf ? 720 : SCR_H, w = e->w, h = e->h, st = cur_style, hx, hy;
+    if (e->slot == HUD_SLOT_FIXED) { hx = HUD_EVF_X; hy = HUD_EVF_Y; }
+    else { const pos *c = e->slot == HUD_SLOT_CHIP ? (st & HUD_ST_INFO_OFF ? C_CHIP_NOINFO : C_CHIP_INFO) : st & HUD_ST_MOVIE ? C_AUDIO_MOVIE : C_AUDIO_PHOTO; hx = c->x; hy = c->y; }
+    if (!e->want || hidden_reason_now()) {
+        if (K[q].moved) { K[q].moved = 0; if (e->slot == HUD_SLOT_FIXED) { u32 irq; hud_lock(&irq); e->x = hx; e->y = hy; hud_unlock(irq); } else { if (narrow[q]) { u32 irq; hud_lock(&irq); e->w = narrow[q]; e->placed = 0; e->dirty = 1; narrow[q] = 0; hud_unlock(irq); } cur_style = -1; } }
+        K[q].since = now - 200; K[q].n = 0; return;
+    }
+    if (hud_showing(e)) { K[q].since = now; K[q].n = 0; return; }
+    if (now - K[q].since < 500 || hook_busy) return;
+    u32 fb = osd_front(); if (!fb) return;
+    int rows = 2 * (H / 8), y, k;
+    do {
+        k = K[q].n++; if (k >= 2 * rows) {                                             /* nowhere: again in half a second, at once if it can be narrower */
+            K[q].n = 0; if (w <= SEEK_W || e->slot == HUD_SLOT_FIXED) { K[q].since = now; return; }
+            u32 irq; hud_lock(&irq); e->placed = 0; narrow[q] = (short)w; e->w = SEEK_W; e->dirty = 1; hud_unlock(irq); K[q].moved = 1; return;
+        }
+        int d = k % rows; y = hy + (d & 1 ? -(d + 1) / 2 : d / 2) * 8;
+    } while (y < 8 || y + h > H - 8);
+    u8 occ[1280 / 4]; for (int i = 0; i < W / 4; i++) occ[i] = 0;
+    for (int r = 0; r < h; r++) {
+        const u32 *p = (const u32 *)(fb + (u32)(y + r) * OSD_STRIDE);
+        DC_CLEAN_INV((void *)p, (u32)W * 4);
+        for (int i = 0; i < W; i++) if (p[i]) occ[i >> 2] = 1;
+    }
+    if (!evf && k < rows) nbn = hud_native_boxes(nb, 32);
+    int best = -1, bd = 1 << 30, run = 0;
+    for (int i = 2; i < W / 4 - 2; i++) {
+        run = occ[i] ? 0 : run + 1; if (run < w / 4) continue;
+        int x = (i + 1) * 4 - w, d = x < hx ? hx - x : x - hx;
+        if (d < bd && (evf || k >= rows || free_at(e, x, y, w, h))) { bd = d; best = x; }
+    }
+    if (best < 0) return;
+    u32 irq; hud_lock(&irq); e->x = best; e->y = y; e->placed = 1; e->yield_until = now; hud_unlock(irq);
+    K[q].moved = 1; K[q].since = now;
+}
+
 int hud_install(void)
 {
     if (installed) return 1;
