@@ -123,16 +123,16 @@ static void safe_update(void)
     }
     hud_unlock(irq);
 }
-/* film chip and battery tag: always at the far left, one above the other, half-way down -- between the camera's left icon
- * column (to y 224) and its bottom left icons (from 328), just below the line of a 4 x 4 grid (240). They lie under the
- * camera's icons and lines, so neither the Guide Line nor the level gauge hides or moves them. Viewfinder: same spot of
- * its 1280 x 720. The start-up chip keeps its place at the top, or one below the second icon row when icons are there
- * (electronic shutter). */
+/* film chip and battery tag: always at the far left, one above the other, in the corner between the camera's top icon row
+ * (to y 62) and its left icon column (from 116). The 2.39:1 guide of a 3:2 or 16:9 picture (y 89) runs between the two, the
+ * lines of the camera's grids (120, 160) below them. They lie under the camera's icons and lines, so neither the Guide Line
+ * nor the level gauge hides or moves them. Viewfinder: same spot of its 1280 x 720. The start-up chip keeps its place at
+ * the top, or one below the second icon row when icons are there (electronic shutter). */
 #define TAG_X(evf)  ((evf) ? 16 : 8)
-#define TAG_Y(evf)  ((evf) ? 366 : 244)
+#define TAG_Y(evf)  ((evf) ? 96 : 64)
 static int in_tags(int x, int y, int w, int h)               /* a solid that crosses a tag's place must lie under it */
 {
-    static const short Z[4][4] = { { 8, 244, 176, 48 }, { 16, 366, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H } };
+    static const short Z[4][4] = { { 8, 64, 176, 48 }, { 16, 96, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H } };
     for (int i = 0; i < 4; i++) if (x < Z[i][0] + Z[i][2] && Z[i][0] < x + w && y < Z[i][1] + Z[i][3] && Z[i][1] < y + h) return 1;
     return 0;
 }

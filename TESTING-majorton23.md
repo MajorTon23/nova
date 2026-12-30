@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .33 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .34 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -375,7 +375,7 @@ No menu estilo câmera, SET em um item de liga/desliga ou de escolha dentro de u
 Estimativa pela tensão da bateria, só leitura. Endereço confirmado no firmware 1.2 e 1.3: a tarefa da bateria grava a tensão em `0x40a00` (1.3: `0x2a34d8` e `0x2a359c`). Faixas das barras da GX85, na tabela `0x5250e`: 7,56 / 7,12 / 6,66 V (na G80 são 7,50 / 7,07 / 6,56 V).
 
 - [ ] Depois de instalar, sem mexer em nada: nenhuma cápsula de bateria aparece (vem em Off).
-- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à esquerda, no meio da altura.
+- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à esquerda, embaixo da cápsula do filme.
 - [ ] Compare com as barras da câmera. 3 barras: 65% ou mais. 2 barras: de 35% a 65%. 1 barra: de 0% a 35%. Anote o que viu: 3 barras ____, 2 barras ____, 1 barra ____
 - [ ] Grave 1 minuto. O número pode cair um pouco e voltar depois. Não deve ficar pulando. Antes ____, durante ____, depois ____
 - [ ] Mude para "When low". Com mais de 40% ela some. Em 30% ou menos ela aparece.
@@ -396,16 +396,18 @@ No visor a moldura ficava pequena, e os ícones da câmera na borda escondiam pe
 - [ ] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
 - [ ] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
 
-### majorton23.33: cápsulas fixas à esquerda
+### majorton23.34: cápsulas fixas à esquerda, abaixo do modo da câmera
 
-No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas procuravam outro lugar, e com o indicador de nível a da bateria não parava quieta. Agora as duas têm lugar fixo: à esquerda, no meio da altura, a do filme em cima e a da bateria embaixo. Linhas e ícones da câmera passam por cima delas.
+No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas procuravam outro lugar, e com o indicador de nível a da bateria não parava quieta. No .33 ficaram fixas à esquerda, no meio da altura. Agora ficam no canto de cima: a do filme logo abaixo do indicador de modo (P, A, S, M) e a da bateria embaixo dela. Linhas e ícones da câmera passam por cima delas.
 
-- [ ] Filme ou LUT escolhido, bateria em "Always", grade e indicador de nível ligados. Feche o menu: as duas cápsulas aparecem à esquerda, uma embaixo da outra.
+- [ ] Filme ou LUT escolhido, bateria em "Always", grade e indicador de nível ligados. Feche o menu: as duas cápsulas aparecem à esquerda, uma embaixo da outra. A do filme começa abaixo do indicador de modo (o "A"), sem encostar nele.
+- [ ] "Frame guide" em 2.39:1: em 3:2 e 16:9 a linha de cima passa entre as duas cápsulas. Em 4:3 ela chega até a da bateria e continua depois dela.
+- [ ] Escolha um filme de nome comprido: veja se algum ícone da segunda linha da câmera fica em cima do nome. Se ficar, fotografe.
 - [ ] Incline a câmera para todos os lados por uns 20 segundos: as cápsulas não saem do lugar, não piscam e não somem. O nível e a grade continuam inteiros, sem rastro.
 - [ ] Meio disparo, 3 vezes: continuam no lugar.
 - [ ] Troque o tipo de grade: continuam no lugar.
 - [ ] Mude entre foto e vídeo, e aperte DISP até voltar à primeira tela: mesmo lugar em todas as telas com imagem ao vivo.
-- [ ] Olhe pelo visor: também à esquerda, no meio da altura.
+- [ ] Olhe pelo visor: também à esquerda, abaixo do modo.
 - [ ] Obturador eletrônico ligado: desligue e ligue a câmera. "NOVA ready" desce para baixo do ícone e fica uns 3 segundos.
 - [ ] Obturador mecânico: desligue e ligue. "NOVA ready" aparece no lugar de sempre.
 - [ ] "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.

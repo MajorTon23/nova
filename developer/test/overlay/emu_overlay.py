@@ -25,10 +25,10 @@ def box(p, f):                                                       # bounding 
     k = [i for i, v in enumerate(p) if v and f(v)]
     return (min(i % W for i in k), k[0] // W, max(i % W for i in k) + 1, k[-1] // W + 1, len(k)) if k else None
 batt = lambda v: v & 0xff00ffff == 0x0100c1fe                        # flat test colours with the compositor's mark in the low bits
-CHIP = 0x81828182; TAGS = ((8, 244), (16, 366)); LINE = 0xfffffffe
+CHIP = 0x81828182; TAGS = ((8, 64), (16, 96)); LINE = 0xfffffffe
 def tag(c, b=None): return box(c.px(b), batt)
 def at(x, y): return (x, y, x + 88, y + 20, 88 * 20)
-HOME = at(8, 272); HOME_EVF = at(16, 394)
+HOME = at(8, 92)
 def tags_ok(c, evf, bufs=(0, 1), chip=1):                           # both tags whole at their place, except exactly the camera's pixels, which are whole too
     x0, y0 = TAGS[evf]
     for b in bufs:
@@ -43,7 +43,7 @@ def box_of(n): return (min(x for x, *_ in n), min(y for _, y, *_ in n), max(x + 
 def clean(c): return all(not any(v and v != ICON for v in c.px(b)) for b in (0, 1))
 def battery():
     c = Cam(); c.go(); check('battery tag off: nothing on the screen, HUD not even installed', clean(c) and not c.call('test_installed'))
-    c = Cam(batt=1); c.go(); check('photo, monitor: far left, half-way down, 65 %% %s' % (tag(c),), tag(c) == HOME and all(v >> 16 & 0xfc == 64 for v in c.px() if v))
+    c = Cam(batt=1); c.go(); check('photo, monitor: far left, top corner, 65 %% %s' % (tag(c),), tag(c) == HOME and all(v >> 16 & 0xfc == 64 for v in c.px() if v))
     c.go(9, 0); check('no redraw by the camera: it stays', tag(c) == HOME)
     c.w8(0x1f5d0c8 + 0x348, 0x27); c.go(); check('movie mode: same place', tag(c, 0) == tag(c, 1) == HOME)
     c.w32(SYM['batt_mode'], 0); c.go(3, 0); c.go(); check('switched off: gone from both buffers', clean(c))
@@ -56,7 +56,7 @@ def viewfinder():
 def level(evf=0):                                                    # the level gauge and its line move all the time, once right across the tags
     c = Cam(batt=1, evf=evf); c.w32(SYM['test_note'], 1); c.go(); bad = 0; k = 3 if evf else 2
     for i in range(40):
-        y = (180 + 4 * i) * k // 2; c.native = [(0, y, 700, 3), (60, y + 20, 30, 12), (240 * k // 2, 0, 2, 480 * k // 2), (100, 0, 2, 480 * k // 2)]; c.t += 30; c.draw(); f = c.front(); bad += not tags_ok(c, evf, (f,)); c.call('test_tick'); bad += not tags_ok(c, evf, (f,))
+        y = (40 + 3 * i) * k // 2; c.native = [(0, y, 700, 3), (60, y + 20, 30, 12), (240 * k // 2, 0, 2, 480 * k // 2), (100, 0, 2, 480 * k // 2)]; c.t += 30; c.draw(); f = c.front(); bad += not tags_ok(c, evf, (f,)); c.call('test_tick'); bad += not tags_ok(c, evf, (f,))
     check('%s, level gauge moving across, 40 frames: the tags never move or vanish, the gauge is whole (%d bad)' % ('viewfinder' if evf else 'monitor', bad), bad == 0)
     c.native = []; c.go(); a = tags_ok(c, evf); c.w32(SYM['test_note'], 0); c.w32(SYM['batt_mode'], 0); c.go(3, 0); c.go(); check('gauge gone: whole again; switched off: nothing left', a and clean(c))
 def level_evf(): level(1)
