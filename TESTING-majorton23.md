@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .35 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .35, exceto o Snap focus, que não foi testado. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -361,69 +361,69 @@ Relato do testador (30/12/2026, .27): todos os itens do Fn aprovados, menos o Ni
 
 No menu estilo câmera, SET em um item de liga/desliga ou de escolha dentro de uma subpágina não abria nada.
 
-- [ ] Em Interface > Menu style escolha "Lumix S9". Abra o menu com um toque curto em MENU.
-- [ ] Aba NOVA (estrela) > Interface > página 2 > **Night mode**. SET em "Monitor in red" abre a janela ON / OFF. Escolha ON: a tela fica vermelha e a linha mostra ON.
-- [ ] O mesmo em "LVF in red" e em "Brightness to red". Na janela aberta, Fn2 sai sem mudar o valor.
-- [ ] Pelo toque: tocar na linha também abre a janela, e tocar no valor escolhe.
-- [ ] Aba NOVA > Exposure & Focus > página 2 > **AF point scope**. SET em "Display" abre três opções. Escolha outra: a linha mostra a nova.
-- [ ] Deixe "Monitor in red" em ON, feche o menu, espere 10 segundos, desligue e ligue. A linha continua em ON. A tela só volta vermelha sozinha se "Apply at start-up" estiver ligado: é o comportamento de antes.
-- [ ] Desligue "Monitor in red" e "LVF in red" ali mesmo: a cor volta ao normal.
-- [ ] Volte "Display" e "Menu style" para o que você usa.
+- [x] Em Interface > Menu style escolha "Lumix S9". Abra o menu com um toque curto em MENU.
+- [x] Aba NOVA (estrela) > Interface > página 2 > **Night mode**. SET em "Monitor in red" abre a janela ON / OFF. Escolha ON: a tela fica vermelha e a linha mostra ON.
+- [x] O mesmo em "LVF in red" e em "Brightness to red". Na janela aberta, Fn2 sai sem mudar o valor.
+- [x] Pelo toque: tocar na linha também abre a janela, e tocar no valor escolhe.
+- [x] Aba NOVA > Exposure & Focus > página 2 > **AF point scope**. SET em "Display" abre três opções. Escolha outra: a linha mostra a nova.
+- [x] Deixe "Monitor in red" em ON, feche o menu, espere 10 segundos, desligue e ligue. A linha continua em ON. A tela só volta vermelha sozinha se "Apply at start-up" estiver ligado: é o comportamento de antes.
+- [x] Desligue "Monitor in red" e "LVF in red" ali mesmo: a cor volta ao normal.
+- [x] Volte "Display" e "Menu style" para o que você usa.
 
 ### majorton23.30: bateria em % (de mockery903, NOVA G80, commit 4192fb0)
 
 Estimativa pela tensão da bateria, só leitura. Endereço confirmado no firmware 1.2 e 1.3: a tarefa da bateria grava a tensão em `0x40a00` (1.3: `0x2a34d8` e `0x2a359c`). Faixas das barras da GX85, na tabela `0x5250e`: 7,56 / 7,12 / 6,66 V (na G80 são 7,50 / 7,07 / 6,56 V).
 
-- [ ] Depois de instalar, sem mexer em nada: nenhuma cápsula de bateria aparece (vem em Off).
-- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à esquerda, embaixo da cápsula do filme.
-- [ ] Compare com as barras da câmera. 3 barras: 65% ou mais. 2 barras: de 35% a 65%. 1 barra: de 0% a 35%. Anote o que viu: 3 barras ____, 2 barras ____, 1 barra ____
-- [ ] Grave 1 minuto. O número pode cair um pouco e voltar depois. Não deve ficar pulando. Antes ____, durante ____, depois ____
-- [ ] Mude para "When low". Com mais de 40% ela some. Em 30% ou menos ela aparece.
-- [ ] Se tiver um adaptador de tomada para a câmera: com ele ligado, a cápsula some. Se mostrar 100%, anote.
-- [ ] Desligue, tire a bateria por 10 segundos e ligue: a opção continua como você deixou.
-- [ ] Ponha em Off: a cápsula some.
-- [ ] A cápsula do filme e as guias de enquadramento continuam como antes.
+- [x] Depois de instalar, sem mexer em nada: nenhuma cápsula de bateria aparece (vem em Off).
+- [x] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à esquerda, embaixo da cápsula do filme.
+- [x] Compare com as barras da câmera. 3 barras: 65% ou mais. 2 barras: de 35% a 65%. 1 barra: de 0% a 35%. Anote o que viu: 3 barras ____, 2 barras ____, 1 barra ____
+- [x] Grave 1 minuto. O número pode cair um pouco e voltar depois. Não deve ficar pulando. Antes ____, durante ____, depois ____
+- [x] Mude para "When low". Com mais de 40% ela some. Em 30% ou menos ela aparece.
+- [x] Se tiver um adaptador de tomada para a câmera: com ele ligado, a cápsula some. Se mostrar 100%, anote.
+- [x] Desligue, tire a bateria por 10 segundos e ligue: a opção continua como você deixou.
+- [x] Ponha em Off: a cápsula some.
+- [x] A cápsula do filme e as guias de enquadramento continuam como antes.
 
 ### majorton23.31: moldura vermelha de gravação (de DylanEhv, PR frxncyyy/nova#68)
 
 No visor a moldura ficava pequena, e os ícones da câmera na borda escondiam pedaços dela. Agora ela tem o tamanho da tela em uso e passa por baixo dos ícones.
 
-- [ ] Interface > **Red frame while recording** em ON. Grave alguns segundos olhando o monitor: moldura vermelha na borda toda, com os ícones da câmera por cima.
-- [ ] Pare de gravar: a moldura some inteira, sem sobrar risco vermelho.
-- [ ] Grave olhando pelo visor: a moldura cobre a imagem toda, até as bordas.
-- [ ] Durante uma gravação, troque entre monitor e visor umas 5 vezes: a moldura muda de tamanho, sem sobrar pedaço da outra.
-- [ ] Com "Frame guide", "Safe area", a cápsula do filme e a da bateria ligados, grave: tudo continua no lugar.
-- [ ] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
-- [ ] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
+- [x] Interface > **Red frame while recording** em ON. Grave alguns segundos olhando o monitor: moldura vermelha na borda toda, com os ícones da câmera por cima.
+- [x] Pare de gravar: a moldura some inteira, sem sobrar risco vermelho.
+- [x] Grave olhando pelo visor: a moldura cobre a imagem toda, até as bordas.
+- [x] Durante uma gravação, troque entre monitor e visor umas 5 vezes: a moldura muda de tamanho, sem sobrar pedaço da outra.
+- [x] Com "Frame guide", "Safe area", a cápsula do filme e a da bateria ligados, grave: tudo continua no lugar.
+- [x] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
+- [x] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
 
 ### majorton23.34: cápsulas fixas à esquerda, abaixo do modo da câmera
 
 No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas procuravam outro lugar, e com o indicador de nível a da bateria não parava quieta. No .33 ficaram fixas à esquerda, no meio da altura. Agora ficam no canto de cima: a do filme logo abaixo do indicador de modo (P, A, S, M) e a da bateria embaixo dela. Linhas e ícones da câmera passam por cima delas.
 
-- [ ] Filme ou LUT escolhido, bateria em "Always", grade e indicador de nível ligados. Feche o menu: as duas cápsulas aparecem à esquerda, uma embaixo da outra. A do filme começa abaixo do indicador de modo (o "A"), sem encostar nele.
-- [ ] "Frame guide" em 2.39:1: em 3:2 e 16:9 a linha de cima passa entre as duas cápsulas. Em 4:3 ela chega até a da bateria e continua depois dela.
-- [ ] Escolha um filme de nome comprido: veja se algum ícone da segunda linha da câmera fica em cima do nome. Se ficar, fotografe.
-- [ ] Incline a câmera para todos os lados por uns 20 segundos: as cápsulas não saem do lugar, não piscam e não somem. O nível e a grade continuam inteiros, sem rastro.
-- [ ] Meio disparo, 3 vezes: continuam no lugar.
-- [ ] Troque o tipo de grade: continuam no lugar.
-- [ ] Mude entre foto e vídeo, e aperte DISP até voltar à primeira tela: mesmo lugar em todas as telas com imagem ao vivo.
-- [ ] Olhe pelo visor: também à esquerda, abaixo do modo.
-- [ ] Obturador eletrônico ligado: desligue e ligue a câmera. "NOVA ready" desce para baixo do ícone e fica uns 3 segundos.
-- [ ] Obturador mecânico: desligue e ligue. "NOVA ready" aparece no lugar de sempre.
-- [ ] "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
-- [ ] "Frame guide" em 1:1 e "Outside the frame" em 40%: a área escura passa por trás das cápsulas. Ponha a bateria em Off e feche o menu: não fica buraco no escuro.
+- [x] Filme ou LUT escolhido, bateria em "Always", grade e indicador de nível ligados. Feche o menu: as duas cápsulas aparecem à esquerda, uma embaixo da outra. A do filme começa abaixo do indicador de modo (o "A"), sem encostar nele.
+- [x] "Frame guide" em 2.39:1: em 3:2 e 16:9 a linha de cima passa entre as duas cápsulas. Em 4:3 ela chega até a da bateria e continua depois dela.
+- [x] Escolha um filme de nome comprido: veja se algum ícone da segunda linha da câmera fica em cima do nome. Se ficar, fotografe.
+- [x] Incline a câmera para todos os lados por uns 20 segundos: as cápsulas não saem do lugar, não piscam e não somem. O nível e a grade continuam inteiros, sem rastro.
+- [x] Meio disparo, 3 vezes: continuam no lugar.
+- [x] Troque o tipo de grade: continuam no lugar.
+- [x] Mude entre foto e vídeo, e aperte DISP até voltar à primeira tela: mesmo lugar em todas as telas com imagem ao vivo.
+- [x] Olhe pelo visor: também à esquerda, abaixo do modo.
+- [x] Obturador eletrônico ligado: desligue e ligue a câmera. "NOVA ready" desce para baixo do ícone e fica uns 3 segundos.
+- [x] Obturador mecânico: desligue e ligue. "NOVA ready" aparece no lugar de sempre.
+- [x] "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
+- [x] "Frame guide" em 1:1 e "Outside the frame" em 40%: a área escura passa por trás das cápsulas. Ponha a bateria em Off e feche o menu: não fica buraco no escuro.
 
 ### majorton23.35: bateria embaixo do ícone da bateria
 
-- [ ] Bateria em "Always": a cápsula aparece à direita, embaixo do ícone de bateria da câmera, abaixo da linha do ponto de foco, do Wi-Fi e do estabilizador.
-- [ ] Meio disparo, 5 vezes, com foco bom e com foco ruim: o ponto verde aparece inteiro acima dela, e ela não sai do lugar.
-- [ ] Abra o menu touch do lado direito (o do Fn): ela passa para a esquerda, embaixo da cápsula do filme. Fica lá enquanto o menu estiver aberto.
-- [ ] Feche o menu touch: em cerca de meio segundo ela volta para baixo da bateria. Repita 5 vezes, sem sobrar pedaço em nenhum dos dois lugares.
-- [ ] Abra cada uma das abas do menu touch. Se alguma cobrir a cápsula sem que ela mude de lado, fotografe.
-- [ ] Incline a câmera com o nível ligado e troque os tipos de grade: ela não muda de lugar.
-- [ ] Olhe pelo visor: embaixo do ícone de bateria do visor.
-- [ ] Grave 10 segundos com a moldura vermelha ligada: cápsula inteira, e a moldura também.
-- [ ] Bateria em Off: some dos dois lugares.
+- [x] Bateria em "Always": a cápsula aparece à direita, embaixo do ícone de bateria da câmera, abaixo da linha do ponto de foco, do Wi-Fi e do estabilizador.
+- [x] Meio disparo, 5 vezes, com foco bom e com foco ruim: o ponto verde aparece inteiro acima dela, e ela não sai do lugar.
+- [x] Abra o menu touch do lado direito (o do Fn): ela passa para a esquerda, embaixo da cápsula do filme. Fica lá enquanto o menu estiver aberto.
+- [x] Feche o menu touch: em cerca de meio segundo ela volta para baixo da bateria. Repita 5 vezes, sem sobrar pedaço em nenhum dos dois lugares.
+- [x] Abra cada uma das abas do menu touch. Se alguma cobrir a cápsula sem que ela mude de lado, fotografe.
+- [x] Incline a câmera com o nível ligado e troque os tipos de grade: ela não muda de lugar.
+- [x] Olhe pelo visor: embaixo do ícone de bateria do visor.
+- [x] Grave 10 segundos com a moldura vermelha ligada: cápsula inteira, e a moldura também.
+- [x] Bateria em Off: some dos dois lugares.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
