@@ -30,11 +30,11 @@
 - Autosave retry and the time of the last save. [Checklist](TESTING-majorton23.md)
 - NOVA functions on Fn1 to Fn4 by holding the button: a short press keeps the camera's own function. [Checklist](TESTING-majorton23.md)
 - Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
-- Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
-- Battery level in % on the live view, an estimate, off by default, by mockery903 *(camera test pending)*. [Checklist](TESTING-majorton23.md)
-- Red recording frame as large as the viewfinder picture, and under the camera's icons, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
+- Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv. [Checklist](TESTING-majorton23.md)
+- Battery level in % on the live view, an estimate, off by default, by mockery903. [Checklist](TESTING-majorton23.md)
+- Red recording frame as large as the viewfinder picture, and under the camera's icons, by DylanEhv. [Checklist](TESTING-majorton23.md)
 
-Everything above, except the items marked *(camera test pending)*, was tested on one Lumix GX85 with firmware 1.3.
+Everything above was tested on one Lumix GX85 with firmware 1.3.
 
 > [!WARNING]
 > **Snap focus has not been tested in this fork.** It comes from the Elaina0510 fork (by Justyou-offical), drives the lens's
