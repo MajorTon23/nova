@@ -20,13 +20,21 @@
 
 - Film strength line in the right place, neutral Monochrome looks, photo grain back at start-up. [Details](#this-fork-majorton23)
 - Settings in `NOVA.SAV` with two checked copies, and buttons that open the film or LUT list. [Details](#this-fork-majorton23)
-- Choice of the screen NOVA opens at, and a more reliable start. *(camera test pending)* [Checklist](TESTING-majorton23.md)
-- Recipes from the card, and the film name in the JPEG. *(camera test pending)* [Checklist](TESTING-majorton23.md)
-- Leica and Fuji PRO Neg. looks, and films saved by name. *(camera test pending)* [Checklist](TESTING-majorton23.md)
-- High quality playback and your own shutter sound, both off by default. *(camera test pending)* [Checklist](TESTING-majorton23.md)
-- Fixes from a security review of the files NOVA reads from the card. *(camera test pending)* [Report](docs/majorton23/security-review.md)
-- Up to 255 card LUTs, with folders as categories and previews in the menu. *(camera test pending)* [Checklist](TESTING-majorton23.md)
-- Autosave retry and the time of the last save. *(camera test pending)* [Checklist](TESTING-majorton23.md)
+- Choice of the screen NOVA opens at, and a more reliable start. [Checklist](TESTING-majorton23.md)
+- Recipes from the card, and the film name in the JPEG. [Checklist](TESTING-majorton23.md)
+- Leica and Fuji PRO Neg. looks, and films saved by name. [Checklist](TESTING-majorton23.md)
+- High quality playback and your own shutter sound, both off by default. [Checklist](TESTING-majorton23.md)
+- Fixes from a security review of the files NOVA reads from the card. [Report](docs/majorton23/security-review.md)
+- Up to 255 card LUTs (98 tried on the camera), with folders as categories and previews in the menu. [Checklist](TESTING-majorton23.md)
+- Autosave retry and the time of the last save. [Checklist](TESTING-majorton23.md)
+- NOVA functions on Fn1 to Fn4 by holding the button: a short press keeps the camera's own function. [Checklist](TESTING-majorton23.md)
+- Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
+
+Everything above was tested on one Lumix GX85 with firmware 1.3.
+
+> [!WARNING]
+> **Snap focus has not been tested in this fork.** It comes from the Elaina0510 fork (by Justyou-offical), drives the lens's
+> focus motor and needs a calibration for each lens. It is off by default. Use it at your own risk.
 
 <p align="center">
   <a href="https://github.com/frxncyyy/nova"><img alt="Fork of NOVA" src="https://img.shields.io/badge/fork%20of-NOVA-555?style=flat-square"></a>
@@ -370,6 +378,9 @@ the original author.
 - **Built on**: the [Elaina0510 fork](https://github.com/Elaina0510/nova), branch `ui-fav-recent-perf`, commit `380543f`.
 - **Work included so far**:
   - **Elaina0510** and **Justyou-offical**: the fork above, up to `380543f`.
+  - **Justyou-offical**: Snap focus with its two Fn functions, `40694d0` to `34731aa` and `5649afe`, included in the base; not tested here.
+  - **frxncyyy**: NOVA Fn and Night mode, from the original NOVA; this fork changes how the buttons start them.
+  - **Xerpocalypse**: the report behind the neutral Monochrome looks, frxncyyy/nova issue #14.
   - **zsavajji**: bug fixes from frxncyyy/nova PRs #44 to #49, included in the base by `380543f`.
   - **YukinoWD**: address extraction fix from frxncyyy/nova PR #33, included in the base by `380543f`; the idea of
     restoring the photo grain at start-up, from nova-WD 1.0.5; from the
