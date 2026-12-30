@@ -30,8 +30,9 @@
 - Autosave retry and the time of the last save. [Checklist](TESTING-majorton23.md)
 - NOVA functions on Fn1 to Fn4 by holding the button: a short press keeps the camera's own function. [Checklist](TESTING-majorton23.md)
 - Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
+- Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
 
-Everything above was tested on one Lumix GX85 with firmware 1.3.
+Everything above, except the items marked *(camera test pending)*, was tested on one Lumix GX85 with firmware 1.3.
 
 > [!WARNING]
 > **Snap focus has not been tested in this fork.** It comes from the Elaina0510 fork (by Justyou-offical), drives the lens's
@@ -409,6 +410,9 @@ the original author.
     volume `e6cb818`, `151e988`, `8ad78e8`, `7353a36`.
   - **ChienNG** ([s3rcc/nova](https://github.com/s3rcc/nova)): high quality JPEG playback `faaebee`, from
     frxncyyy/nova PR #51.
+  - **DylanEhv** ([DylanEhv/nova](https://github.com/DylanEhv/nova), branch `fix/s9-subpage-switches`, commit `2305eea`,
+    [frxncyyy/nova PR #67](https://github.com/frxncyyy/nova/pull/67)): switches and choices on the sub-pages of the
+    camera-style menu.
   - **FuchaZ** ([gx9-nova-lab](https://github.com/FuchaZ/gx9-nova-lab), NOVA for the GX9): the idea of going past the card LUT limit. Idea only, no
     code: that project is AGPL-3.0.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks

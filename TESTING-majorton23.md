@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -356,6 +356,19 @@ Relato do testador (30/12/2026, .27): todos os itens do Fn aprovados, menos o Ni
 - [x] Com o Night mode ligado, olhe pelo visor (LVF): também fica vermelho. Ao afastar o olho, a tela continua vermelha.
 - [x] Tire uma foto com ele ligado e veja no computador: a foto sai com as cores normais. Só a tela fica vermelha.
 - [x] Desligue, espere 10 segundos com o menu fechado, tire a bateria e ligue: a tela está com as cores normais.
+
+### majorton23.29: botões das subpáginas do menu estilo câmera (de DylanEhv, PR frxncyyy/nova#67)
+
+No menu estilo câmera, SET em um item de liga/desliga ou de escolha dentro de uma subpágina não abria nada.
+
+- [ ] Em Interface > Menu style escolha "Lumix S9". Abra o menu com um toque curto em MENU.
+- [ ] Aba NOVA (estrela) > Interface > página 2 > **Night mode**. SET em "Monitor in red" abre a janela ON / OFF. Escolha ON: a tela fica vermelha e a linha mostra ON.
+- [ ] O mesmo em "LVF in red" e em "Brightness to red". Na janela aberta, Fn2 sai sem mudar o valor.
+- [ ] Pelo toque: tocar na linha também abre a janela, e tocar no valor escolhe.
+- [ ] Aba NOVA > Exposure & Focus > página 2 > **AF point scope**. SET em "Display" abre três opções. Escolha outra: a linha mostra a nova.
+- [ ] Deixe "Monitor in red" em ON, feche o menu, espere 10 segundos, desligue e ligue. A linha continua em ON. A tela só volta vermelha sozinha se "Apply at start-up" estiver ligado: é o comportamento de antes.
+- [ ] Desligue "Monitor in red" e "LVF in red" ali mesmo: a cor volta ao normal.
+- [ ] Volte "Display" e "Menu style" para o que você usa.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
