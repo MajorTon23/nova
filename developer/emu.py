@@ -299,8 +299,8 @@ LOOK_ROWS = sorted({row_for(s, k) for s in range(7) for k in range(4)})
 def desc_word(r, k): return u32(DESC + 0x18 * r + 4 * k)
 def ours(a): return BASE <= a < END or FAR0 <= a < FAR1
 LSZ = u32(SYM['nova_look_size'])
-HE = SYM['E']; HSZ = 128                                           # sizeof(hud_elem) in build 2 (+ solid)
-def elem(i): return dict(zip('w h x y placed seq want'.split(), (u32(HE + i * HSZ + 8), u32(HE + i * HSZ + 12), u32(HE + i * HSZ + 36), u32(HE + i * HSZ + 40), u32(HE + i * HSZ + 44), u32(HE + i * HSZ + 52), u32(HE + i * HSZ + 56)))) | {'yields': u32(HE + i * HSZ + 120)}
+HE = SYM['E']; HSZ = 112                                           # sizeof(hud_elem) in build 2 (+ solid)
+def elem(i): return dict(zip('w h x y placed seq want'.split(), (u32(HE + i * HSZ + 8), u32(HE + i * HSZ + 12), u32(HE + i * HSZ + 36), u32(HE + i * HSZ + 40), u32(HE + i * HSZ + 44), u32(HE + i * HSZ + 52), u32(HE + i * HSZ + 56)))) | {'yields': u32(HE + i * HSZ + 104)}
 DSN = 'magic state rel_req front installed owns releases release_timeouts dead_releases cancels release_ms_last release_ms_max'.split() + ['c%d' % i for i in range(7)] + ['s%d' % i for i in range(7)] + ['r%d' % i for i in range(7)] + 'vis_applies vis_owned vis_masked vis_reapplies src_w0 src_w1 src_p0 src_p1 shadow_checks shadow_last open_mismatch open_aborts gui_wait_ms_max violations v_shadow v_swap v_layer v_srcpin'.split()
 def dstats():                                                       # night 4: disp_st (src/disp.h)
     d = dict(zip(DSN, struct.unpack('<%dI' % len(DSN), mu.mem_read(SYM['disp_st'], 4 * len(DSN))))); d['supp'] = sum(d['s%d' % i] for i in range(7)); return d
@@ -995,14 +995,14 @@ if __name__ == '__main__':
     check('guide segments drawn where the screen is free (%d of 10 on the top line)' % drawn, drawn >= 6)
     check('slim: no info bar / scope / meter elements registered', not [e for e in els if (e['w'], e['h']) in ((320, 28), (160, 28), (256, 100), (32, 72))])
     disp0 = u8(S_ + 0x197); w8(S_ + 0x197, 0); scan(0, 40); f = front_idx(); png('12_hud_noinfo')
-    def solid_elems(colour): return [i for i in range(120) if u32(HE + i * HSZ + 56) and u32(HE + i * HSZ + 124) == colour]
+    def solid_elems(colour): return [i for i in range(120) if u32(HE + i * HSZ + 56) and u32(HE + i * HSZ + 108) == colour]
     dims = solid_elems(0x66); f = front_idx()
     shown = [i for i in dims if px(f, u32(HE + i * HSZ + 36) + 8, u32(HE + i * HSZ + 40) + 4) == 0x66]
     check('outside the frame (40 %%): %d darkening tiles, %d drawn with the camera info off' % (len(dims), len(shown)), len(dims) >= 10 and len(shown) >= len(dims) // 2)
-    safes = [i for i in range(120) if u32(HE + i * HSZ + 56) and u32(HE + i * HSZ + 124) and u32(HE + i * HSZ + 124) != 0x66]
+    safes = [i for i in range(120) if u32(HE + i * HSZ + 56) and u32(HE + i * HSZ + 108) and u32(HE + i * HSZ + 108) != 0x66]
     check('safe area 90 %%: %d line segments' % len(safes), len(safes) >= 8)
     w8(S2 + 0x3d1, 1); scan(0, 40); f = front_idx(); png('13_hud_recording')
-    check('red frame while recording (18 margin segments)', sum(1 for i in range(120) if u32(HE + i * HSZ) == 10 and elem(i)['want']) == 18 and px(f, 2, 200) == 0xeb2828ff and px(f, 300, 1) == 0xeb2828ff)
+    check('red frame while recording (28 margin segments)', sum(1 for i in range(120) if u32(HE + i * HSZ) == 10 and elem(i)['want']) == 28 and px(f, 2, 200) == 0xeb2828fe and px(f, 300, 1) == 0xeb2828fe)
     w8(S2 + 0x3d1, 0); scan(0, 30); check('frame erased when recording stops', not osd_pixel_any(2, 200))
     # guard: a native element appears in the chip's rect -> the chip yields, native pixels stay
     mu.mem_write(STR, b'Test note\0'); call(SYM['feat_note'], STR, 4000); scan(0, 20); e0 = elem(0)

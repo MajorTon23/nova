@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29 e o .30 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29, o .30 e o .31 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -384,6 +384,18 @@ Estimativa pela tensão da bateria, só leitura. Endereço confirmado no firmwar
 - [ ] Desligue, tire a bateria por 10 segundos e ligue: a opção continua como você deixou.
 - [ ] Ponha em Off: a cápsula some.
 - [ ] A cápsula do filme e as guias de enquadramento continuam como antes.
+
+### majorton23.31: moldura vermelha de gravação (de DylanEhv, PR frxncyyy/nova#68)
+
+No visor a moldura ficava pequena, e os ícones da câmera na borda escondiam pedaços dela. Agora ela tem o tamanho da tela em uso e passa por baixo dos ícones.
+
+- [ ] Interface > **Red frame while recording** em ON. Grave alguns segundos olhando o monitor: moldura vermelha na borda toda, com os ícones da câmera por cima.
+- [ ] Pare de gravar: a moldura some inteira, sem sobrar risco vermelho.
+- [ ] Grave olhando pelo visor: a moldura cobre a imagem toda, até as bordas.
+- [ ] Durante uma gravação, troque entre monitor e visor umas 5 vezes: a moldura muda de tamanho, sem sobrar pedaço da outra.
+- [ ] Com "Frame guide", "Safe area", a cápsula do filme e a da bateria ligados, grave: tudo continua no lugar.
+- [ ] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
+- [ ] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

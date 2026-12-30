@@ -32,6 +32,7 @@
 - Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
 - Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
 - Battery level in % on the live view, an estimate, off by default, by mockery903 *(camera test pending)*. [Checklist](TESTING-majorton23.md)
+- Red recording frame as large as the viewfinder picture, and under the camera's icons, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
 
 Everything above, except the items marked *(camera test pending)*, was tested on one Lumix GX85 with firmware 1.3.
 
@@ -413,7 +414,9 @@ the original author.
     frxncyyy/nova PR #51.
   - **DylanEhv** ([DylanEhv/nova](https://github.com/DylanEhv/nova), branch `fix/s9-subpage-switches`, commit `2305eea`,
     [frxncyyy/nova PR #67](https://github.com/frxncyyy/nova/pull/67)): switches and choices on the sub-pages of the
-    camera-style menu.
+    camera-style menu; branch `fix/rec-frame-viewfinder`, commit `88ce333`,
+    [frxncyyy/nova PR #68](https://github.com/frxncyyy/nova/pull/68), adapted: red recording frame in the viewfinder and
+    under the camera's icons.
   - **mockery903** ([mockery903/nova](https://github.com/mockery903/nova), NOVA G80 `1.0.20-g80-beta`, commit `4192fb0`;
     the G80 port as a whole is [frxncyyy/nova PR #41](https://github.com/frxncyyy/nova/pull/41)), adapted: estimated battery %.
   - **FuchaZ** ([gx9-nova-lab](https://github.com/FuchaZ/gx9-nova-lab), NOVA for the GX9): the idea of going past the card LUT limit. Idea only, no

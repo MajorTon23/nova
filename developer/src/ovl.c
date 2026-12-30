@@ -7,7 +7,7 @@
  * Sprite memory (all 4-byte aligned, 64 for the large ones):
  *   chip            176 x 24   BSS   16.5 KiB    start-up message, notes while the menu is closed, look
  *   battery tag     88 x 20    BSS   6.9 KiB
- *   recording frame 18 solid segments (5 x 144x4 top, 5 bottom, 4 x 4x118 left, 4 right; no sprite memory)
+ *   recording frame 28 solid segments (10 top, 10 bottom, 4 left, 4 right; rec_layout(); no sprite memory)
  *   frame guides    20 solid segments (2 lines x 10, 2 px thick; no sprite memory)
  *   darkening       up to 48 solid tiles outside the frame guide (no sprite memory; tiles over native info yield)
  *   safe area       up to 18 solid line segments (90 % / 80 % of the picture)
@@ -20,7 +20,7 @@
 u32 *nova_band(u32 *len);                  /* fw.c: the raw band buffer (138 KiB) */
 #define CHIP_W 176                           /* the HUD's CHIP slot (<= 176 wide: the scope's first place starts at x 384) */
 #define CHIP_H 24
-#define NREC 18
+#define NREC 28                              /* red frame: 10 top, 10 bottom, 4 left, 4 right */
 #define NGUIDE 20
 #define NDIM 48                              /* build 2: darkening tiles outside the frame guide (solid elements) */
 #define NSAFE 18                             /* build 2: safe-area frame segments (solid elements) */
@@ -48,18 +48,31 @@ static void d_chip(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void
 static void d_batt(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_batt(w, h, batt_txt, batt_on - 1); draw_end(px, w, h); }
 static u32 osd(u32 c) { u32 a = c >> 24; return a ? (c << 8) | a : 0; }
 
+/* The OSD buffers are 1280 x 720: the monitor shows their top left 720 x 480, the viewfinder all of it. */
+#define ACT_OUT 0x01d766c4u                  /* active output: 0 monitor, 1 viewfinder (as g9_night.c) */
+/* recording frame: as large as the active output, under the camera's icons. Ported from DylanEhv/nova@88ce333 */
+static int rec_evf = -1;
+static void rec_layout(int evf)
+{
+    if (evf == rec_evf) return;
+    int W = evf ? 1280 : SCR_W, H = evf ? 720 : SCR_H, tw = W / 10, sh = (H - 8) / 4; u32 irq;
+    hud_lock(&irq);
+    for (int i = 0; i < NREC; i++) { hud_elem *e = e_rec[i]; if (!e) continue;
+        if (i < 20) { e->w = tw; e->h = 4; e->x = i % 10 * tw; e->y = i < 10 ? 0 : H - 4; }
+        else { e->w = 4; e->h = sh; e->x = i < 24 ? 0 : W - 4; e->y = 4 + i % 4 * sh; }
+        e->placed = 1; }
+    hud_unlock(irq); rec_evf = evf;
+}
 static void setup(void)
 {
     e_chip = hud_add(1, HUD_SLOT_CHIP, CHIP_W, CHIP_H, spr_chip, 0, d_chip, 0);
     e_batt = hud_add(2, HUD_SLOT_AUDIO, BATT_W, BATT_H, spr_batt, 0, d_batt, 0);
-    u32 red = osd(RGB(235, 40, 40));
-    for (int i = 0; i < 5; i++) { e_rec[i] = hud_add_solid(10, 144, 4, red); hud_place(e_rec[i], i * 144, 0);
-                                  e_rec[5 + i] = hud_add_solid(10, 144, 4, red); hud_place(e_rec[5 + i], i * 144, SCR_H - 4); }
-    for (int i = 0; i < 4; i++) { e_rec[10 + i] = hud_add_solid(10, 4, 118, red); hud_place(e_rec[10 + i], 0, 4 + i * 118);
-                                  e_rec[14 + i] = hud_add_solid(10, 4, 118, red); hud_place(e_rec[14 + i], SCR_W - 4, 4 + i * 118); }
     for (int i = 0; i < NGUIDE; i++) e_guide[i] = hud_add_solid(20, 72, 2, 0xffu);
     for (int i = 0; i < NDIM; i++) e_dim[i] = hud_add_solid(30, 4, 4, 0xffu);
     for (int i = 0; i < NSAFE; i++) e_safe[i] = hud_add_solid(31, 4, 4, 0xffu);
+    /* last: the frame goes round everything above. Alpha 254: a red no camera icon uses, so erasing it takes nothing else */
+    for (int i = 0; i < NREC; i++) if ((e_rec[i] = hud_add_solid(10, 72, 4, osd(RGBA(235, 40, 40, 254))))) e_rec[i]->under = 1;
+    rec_layout(p_peek32(ACT_OUT) == 1);
 }
 /* build 2: "Outside the frame": the area the frame guide crops away, darkened with solid tiles (one colour, no sprite
  * memory). Each tile is its own HUD element, so a tile that would cover a native element (camera info, AF frame,
@@ -107,9 +120,8 @@ static void safe_update(void)
     }
     hud_unlock(irq);
 }
-/* battery tag. Monitor: hud_layout()'s free place at the right. Viewfinder: it shows the whole 1280 x 720 buffer, where that
- * place would be the middle of the picture, so the same spot at its own right edge, or the next one while camera icons are there. */
-#define ACT_OUT 0x01d766c4u                  /* active output: 0 monitor, 1 viewfinder (as g9_night.c) */
+/* battery tag. Monitor: hud_layout()'s free place at the right. Viewfinder: there that place would be the middle of the
+ * picture, so the same spot at its own right edge, or the next one while camera icons are there. */
 static void batt_update(u32 now)
 {
     static const short EVF[3][2] = { { 1152, 336 }, { 1152, 280 }, { 368, 636 } };
@@ -177,7 +189,7 @@ void ovl_tick(u32 now)
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
     if (e_batt) batt_update(now);
     /* recording frame */
-    int rf = cfg.rec_frame2 && p_recording();
+    int rf = cfg.rec_frame2 && p_recording(); rec_layout(p_peek32(ACT_OUT) == 1);
     for (int i = 0; i < NREC; i++) if (e_rec[i] && (e_rec[i]->want != 0) != rf) e_rec[i]->want = rf;
     /* frame guides, darkening outside them, safe area */
     guides_update(); dim_update(); safe_update();

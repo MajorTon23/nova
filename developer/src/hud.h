@@ -48,7 +48,8 @@ enum hud_slot { HUD_SLOT_FIXED = 0,       /* x, y given by the caller (hud_place
 
 struct hud_elem {
     /* set by hud_add */
-    int id, slot, w, h, nbuf;             /* nbuf 1 or 2 sprite buffers (2 = never torn) */
+    int id, slot, w, h; u16 nbuf;         /* nbuf 1 or 2 sprite buffers (2 = never torn) */
+    u16 under;                            /* 1: solid element painted only where the camera (and NOVA) drew nothing: it lies under the icons (recording frame) */
     u32 *spr[2];                          /* NOVA-owned sprite memory, each w*h words */
     hud_draw_fn draw; void *user;
     /* placement (hud_layout), LCD 720x480 coordinates */
@@ -59,7 +60,7 @@ struct hud_elem {
     volatile int want;                    /* NOVA wants it shown (hud_show) */
     volatile int dirty;                   /* content must be redrawn (hud_invalidate) */
     /* per OSD buffer (0 = 0x0564cd00, 1 = 0x059d0d00): what NOVA last wrote there */
-    int bx[2], by[2], bw[2], bh[2];       /* rect written (bw = 0: nothing of ours in that buffer) */
+    short bx[2], by[2], bw[2], bh[2];      /* rect written (bw = 0: nothing of ours in that buffer) */
     u32 bhash[2], bseq[2];                /* hash of the written pixels, sprite seq written */
     u8  bunk[2];                          /* 1 = a task write into that buffer was cut by a swap: rect holds a mix of
                                              our own pixels (hash unknown); the next write/erase there is forced */

@@ -50,7 +50,38 @@ def hidden():
 def together():
     c = Cam(guides=6, dim=2, safe=2, batt=1, aspect=0x200); c.w32(SYM['test_note'], 1); c.go(12); n = box(c.px(), lambda v: v == 0x80808080); g = box(c.px(), lambda v: v == 0xffffffff)
     check('with film chip, 1:1 guide, darkening and safe area: tag %s, chip %s' % (tag(c), n), tag(c) == at(608, 224) and n and n[4] == 176 * 24 and g)
-CASES = 'battery mains viewfinder under_icons hidden together'
+RED = 0xeb2828fe; TABS = [(640, 100, 80, 60), (640, 200, 80, 60), (0, 440, 60, 40), (300, 0, 40, 30)]      # touch tabs and icons that reach the edge of the monitor
+def edge(i, w, h): x, y = i % W, i // W; return x < w and y < h and (x < 4 or y < 4 or x >= w - 4 or y >= h - 4)
+def frame_ok(c, w, h, on=1, bufs=(0, 1), others=0):                 # red on every edge pixel the camera left free, nowhere else
+    for b in bufs:
+        p = c.px(b); nat = {r * W + q for x, y, a, d in c.native for r in range(y, y + d) for q in range(x, x + a)}
+        for i, v in enumerate(p):
+            want = ICON if i in nat else RED if on and edge(i, w, h) else 0
+            if v != want and not (others and want == 0): return False
+    return True
+def frame(evf=0):
+    w, h = (1280, 720) if evf else (720, 480); name = 'viewfinder' if evf else 'monitor'
+    c = Cam(frame=1, evf=evf); c.native = [(x * w // 720, y * h // 480, a * w // 720, d * h // 480) for x, y, a, d in TABS]; c.go(); check(name + ', not recording: no frame, icons whole', frame_ok(c, w, h, 0))
+    c.rec(1); c.go(2, 0); f = c.front(); check(name + ', recording starts, the camera draws nothing: the frame is there', frame_ok(c, w, h, 1, (f,)))
+    c.go(9); check(name + ', recording: the whole edge is red, except under the icons', frame_ok(c, w, h))
+    c.native = c.native[2:]; c.go(9); check(name + ', icons gone: red there too', frame_ok(c, w, h)); c.native = [(100, 0, 90, 20)]; c.go(9); check(name + ', a new icon on the edge: on top', frame_ok(c, w, h))
+    c.rec(0); c.go(2, 0); f = c.front(); a = frame_ok(c, w, h, 0, (f,)); c.go(9); check(name + ', recording ends: gone from both buffers, icons whole', a and frame_ok(c, w, h, 0))
+def frame_evf(): frame(1)
+def frame_switch():
+    c = Cam(frame=1); c.rec(1); c.native = TABS; c.go(); a = frame_ok(c, 720, 480); c.out(1); c.go(2, 0); f = c.front(); q = frame_ok(c, 1280, 720, 1, (f,)); c.go(9); b = frame_ok(c, 1280, 720)
+    c.out(0); c.go(9); check('monitor, viewfinder, monitor while recording: the right size each time, nothing left of the other', a and q and b and frame_ok(c, 720, 480))
+    c.w32(SYM['test_rec'], 1); c.call('test_cfg', 0, 0, 0, 0); c.go(9); check('option switched off while recording: gone', frame_ok(c, 720, 480, 0))
+def frame_hidden():
+    c = Cam(frame=1); c.rec(1); c.go(); c.w32(0x1d6dbd4, 2); c.go(6); a = clean(c); c.w32(0x1d6dbd4, 1); c.go(9); check('camera menu while recording: hidden, then back', a and frame_ok(c, 720, 480))
+def with_all(g, asp):                                               # guides, darkening, safe area, film chip and battery tag: not one pixel different with the frame
+    def shot(fr):
+        c = Cam(guides=g, dim=2, safe=2, frame=fr, batt=1, aspect=asp); c.native = TABS; c.w32(SYM['test_note'], 1); c.rec(1); c.go(12); a = c.px(0), c.px(1); c.rec(0); c.go(3, 0); return a, c.px(c.front()), c
+    (a, _, _), (b, e, c) = shot(0), shot(1); same = all(q == (p or (RED if edge(i, 720, 480) else 0)) for x, y in zip(a, b) for i, (p, q) in enumerate(zip(x, y)))
+    check('guide %d, picture %x, darkening, safe area, chip and battery: the frame changes none of them, and leaves nothing' % (g, asp >> 8), same and e == a[c.front()])
+def all_1(): with_all(1, 0x200); with_all(3, 0x100)
+def all_2(): with_all(6, 0x200); with_all(7, 0x100)
+def all_3(): with_all(8, 0x300); with_all(5, 0x200)
+CASES = 'battery mains viewfinder under_icons hidden together frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
 if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(E.fails != 0)
     from concurrent.futures import ThreadPoolExecutor
