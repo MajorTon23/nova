@@ -5,9 +5,9 @@
  * sprite (g_target, 0xAARRGGBB) and converted in place to the OSD word 0xRRGGBBAA (g_to_osd).
  *
  * Sprite memory (all 4-byte aligned, 64 for the large ones):
- *   chip            176 x 28   BSS   19.25 KiB   start-up message, notes while the menu is closed, look
- *   recording frame 18 segments (5 x 144x4 top, 5 bottom, 4 x 4x118 left, 4 right) sharing one 576-word red sprite
- *   frame guides    20 segments (2 lines x 10) sharing a 72x2 sprite (letterbox) or 4x60 sprites (pillarbox)
+ *   chip            176 x 24   BSS   16.5 KiB    start-up message, notes while the menu is closed, look
+ *   recording frame 18 solid segments (5 x 144x4 top, 5 bottom, 4 x 4x118 left, 4 right; no sprite memory)
+ *   frame guides    20 solid segments (2 lines x 10, 2 px thick; no sprite memory)
  *   darkening       up to 48 solid tiles outside the frame guide (no sprite memory; tiles over native info yield)
  *   safe area       up to 18 solid line segments (90 % / 80 % of the picture)
  * slim (phase 1): the info bar, the scope (histogram / waveform / clipping map) and the audio meters are gone; nothing
@@ -18,23 +18,21 @@
 #include "gfx.h"
 u32 *nova_band(u32 *len);                  /* fw.c: the raw band buffer (138 KiB) */
 #define CHIP_W 176                           /* the HUD's CHIP slot (<= 176 wide: the scope's first place starts at x 384) */
-#define CHIP_H 28
+#define CHIP_H 24
 #define NREC 18
 #define NGUIDE 20
 #define NDIM 48                              /* build 2: darkening tiles outside the frame guide (solid elements) */
 #define NSAFE 18                             /* build 2: safe-area frame segments (solid elements) */
 static u32 spr_chip[CHIP_W * CHIP_H] __attribute__((aligned(64)));
-static u32 spr_rec[576] __attribute__((aligned(64)));
-static u32 spr_gh[72 * 2] __attribute__((aligned(16))), spr_gvl[4 * 60] __attribute__((aligned(16))), spr_gvr[4 * 60] __attribute__((aligned(16)));
 static hud_elem *e_chip, *e_rec[NREC], *e_guide[NGUIDE], *e_dim[NDIM], *e_safe[NSAFE];
 static int d_key = -1, s_key = -1;
 static int ready, refused, n_guides;
 static char chip_txt[80]; static int chip_kind, chip_fixed;
 /* b19: the start-up chip (kinds 5/6) sits at TOP CENTRE, just below the camera's top icon row (P / STD / flash / MP4 /
- * 4:3 L / RAW / AFS / metering / battery, y 8..40): x (720-176)/2 = 272, y 48..76. Notes and the look go back to the
+ * 4:3 L / RAW / AFS / metering / battery, y 8..40): x (720-176)/2 = 272, y 50..74. Notes and the look go back to the
  * chip slot (hud_layout's free place) afterwards. */
 #define CHIP_BOOT_X ((SCR_W - CHIP_W) / 2)
-#define CHIP_BOOT_Y 48
+#define CHIP_BOOT_Y 50
 int hud_layout(void);
 static int g_key = -1;
 volatile u32 ovl_counts[4];               /* for the PC tools / emulator: installs, band claims, guide rebuilds, redraws */
@@ -47,13 +45,12 @@ static u32 osd(u32 c) { u32 a = c >> 24; return a ? (c << 8) | a : 0; }
 static void setup(void)
 {
     e_chip = hud_add(1, HUD_SLOT_CHIP, CHIP_W, CHIP_H, spr_chip, 0, d_chip, 0);
-    u32 red = osd(RGB(235, 40, 40)); for (int i = 0; i < 576; i++) spr_rec[i] = red;
-    for (int i = 0; i < 5; i++) { e_rec[i] = hud_add(10, HUD_SLOT_FIXED, 144, 4, spr_rec, 0, 0, 0); hud_place(e_rec[i], i * 144, 0);
-                                  e_rec[5 + i] = hud_add(10, HUD_SLOT_FIXED, 144, 4, spr_rec, 0, 0, 0); hud_place(e_rec[5 + i], i * 144, SCR_H - 4); }
-    for (int i = 0; i < 4; i++) { e_rec[10 + i] = hud_add(10, HUD_SLOT_FIXED, 4, 118, spr_rec, 0, 0, 0); hud_place(e_rec[10 + i], 0, 4 + i * 118);
-                                  e_rec[14 + i] = hud_add(10, HUD_SLOT_FIXED, 4, 118, spr_rec, 0, 0, 0); hud_place(e_rec[14 + i], SCR_W - 4, 4 + i * 118); }
-    for (int i = 0; i < NREC; i++) if (e_rec[i]) { e_rec[i]->seq = 1; e_rec[i]->dirty = 0; }
-    for (int i = 0; i < NGUIDE; i++) { e_guide[i] = hud_add(20, HUD_SLOT_FIXED, 72, 2, spr_gh, 0, 0, 0); if (e_guide[i]) { e_guide[i]->seq = 1; e_guide[i]->dirty = 0; } }
+    u32 red = osd(RGB(235, 40, 40));
+    for (int i = 0; i < 5; i++) { e_rec[i] = hud_add_solid(10, 144, 4, red); hud_place(e_rec[i], i * 144, 0);
+                                  e_rec[5 + i] = hud_add_solid(10, 144, 4, red); hud_place(e_rec[5 + i], i * 144, SCR_H - 4); }
+    for (int i = 0; i < 4; i++) { e_rec[10 + i] = hud_add_solid(10, 4, 118, red); hud_place(e_rec[10 + i], 0, 4 + i * 118);
+                                  e_rec[14 + i] = hud_add_solid(10, 4, 118, red); hud_place(e_rec[14 + i], SCR_W - 4, 4 + i * 118); }
+    for (int i = 0; i < NGUIDE; i++) e_guide[i] = hud_add_solid(20, 72, 2, 0xffu);
     for (int i = 0; i < NDIM; i++) e_dim[i] = hud_add_solid(30, 4, 4, 0xffu);
     for (int i = 0; i < NSAFE; i++) e_safe[i] = hud_add_solid(31, 4, 4, 0xffu);
 }
@@ -127,15 +124,13 @@ static void guides_update(void)
     u32 c = osd(feat_guide_colour()); n_guides = 0;
     if (kind == 1) {                                                    /* letterbox: two horizontal lines, 10 segments each */
         int lw = x1 - x0, seg = (lw / 10) & ~3; if (seg > 72) seg = 72;
-        for (int i = 0; i < 72 * 2; i++) spr_gh[i] = c;
         for (int l = 0; l < 2; l++) for (int k = 0; k < 10 && n_guides < NGUIDE; k++) { hud_elem *e = e_guide[n_guides++]; if (!e) continue;
-            e->w = seg; e->h = 2; e->spr[0] = e->spr[1] = spr_gh; hud_place(e, x0 + (lw - 10 * seg) / 2 + k * seg, l ? b : a); e->seq++; e->want = 1; }
+            e->w = seg; e->h = 2; e->solid = c; hud_place(e, x0 + (lw - 10 * seg) / 2 + k * seg, l ? b : a); e->seq++; e->want = 1; }
     } else if (kind == 2) {                                             /* pillarbox: two vertical lines, 8 segments each */
         int lh = y1 - y0, seg = lh / 8; if (seg > 60) seg = 60;
-        for (int i = 0; i < 4 * 60; i++) { spr_gvl[i] = (i & 3) < 2 ? c : 0; spr_gvr[i] = (i & 3) >= 2 ? c : 0; }
-        for (int l = 0; l < 2; l++) { int x = l ? b : a, xa = x & ~3; u32 *sp = (x - xa) < 2 ? spr_gvl : spr_gvr;
+        for (int l = 0; l < 2; l++) { int x = (l ? b : a) & ~1;
             for (int k = 0; k < 8 && n_guides < NGUIDE; k++) { hud_elem *e = e_guide[n_guides++]; if (!e) continue;
-                e->w = 4; e->h = seg; e->spr[0] = e->spr[1] = sp; hud_place(e, xa, y0 + (lh - 8 * seg) / 2 + k * seg); e->seq++; e->want = 1; } }
+                e->w = 2; e->h = seg; e->solid = c; hud_place(e, x, y0 + (lh - 8 * seg) / 2 + k * seg); e->x = x; e->seq++; e->want = 1; } }
     }
     hud_unlock(irq);
 }

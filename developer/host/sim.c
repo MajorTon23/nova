@@ -142,8 +142,8 @@ const hud_stats *hud_get_stats(void) { sim_hs.presents++; return &sim_hs; }
 static void hud_preview(void)
 {
     char t[FEAT_CHIP_TEXT]; int k = feat_chip_text(t);
-    int bx = ((k & 0xff) == 5 || (k & 0xff) == 6) ? 272 : 208, by = bx == 272 ? 48 : 120;   /* b19: start-up chip at top centre */
-    if (k) { g_target(spr, 0, 0, 176, 28, 176); feat_draw_chip(176, 28, t, k); blit(bx, by, 176, 28); }   /* the camera's chip slot: 176 x 28 */
+    int bx = ((k & 0xff) == 5 || (k & 0xff) == 6) ? 272 : 208, by = bx == 272 ? 50 : 122;   /* b19: start-up chip at top centre */
+    if (k) { g_target(spr, 0, 0, 176, 24, 176); feat_draw_chip(176, 24, t, k); blit(bx, by, 176, 24); }   /* the camera's chip slot: 176 x 24 */
     int a, b, kind = feat_guide_lines(40, 0, 680, 480, &a, &b); u32 c = feat_guide_colour();
     if (kind == 1) { hline(40, 680, a, 2, c); hline(40, 680, b, 2, c); }
     if (kind == 2) for (int y = 0; y < SCR_H; y++) { bb[y * SCR_W + a] = bb[y * SCR_W + a + 1] = c; bb[y * SCR_W + b] = bb[y * SCR_W + b + 1] = c; }
