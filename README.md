@@ -409,6 +409,8 @@ the original author.
     volume `e6cb818`, `151e988`, `8ad78e8`, `7353a36`.
   - **ChienNG** ([s3rcc/nova](https://github.com/s3rcc/nova)): high quality JPEG playback `faaebee`, from
     frxncyyy/nova PR #51.
+  - **FuchaZ** ([gx9-nova-lab](https://github.com/FuchaZ/gx9-nova-lab), NOVA for the GX9): the idea of going past the card LUT limit. Idea only, no
+    code: that project is AGPL-3.0.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks
     `d8268dc` and `ccedea6`, photo grain at start-up `46db23e`,
     choice of the screen NOVA opens at `0bd916d`,
