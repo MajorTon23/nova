@@ -49,7 +49,8 @@ enum hud_slot { HUD_SLOT_FIXED = 0,       /* x, y given by the caller (hud_place
 struct hud_elem {
     /* set by hud_add */
     int id, slot, w, h; u16 nbuf;         /* nbuf 1 or 2 sprite buffers (2 = never torn) */
-    u16 under;                            /* 1: solid element painted only where the camera (and NOVA) drew nothing: it lies under the icons (recording frame) */
+    u16 under;                            /* lies under the camera's icons and lines: painted only where the camera drew nothing, never yields.
+                                             1 = solid element (recording frame, lines beside a tag), 2 = sprite whose pixels carry HUD_SIG (tags) */
     u32 *spr[2];                          /* NOVA-owned sprite memory, each w*h words */
     hud_draw_fn draw; void *user;
     /* placement (hud_layout), LCD 720x480 coordinates */
@@ -92,9 +93,10 @@ enum { HUD_HIDE_NONE = 0, HUD_HIDE_APP, HUD_HIDE_SCREEN, HUD_HIDE_MESSAGE, HUD_H
 #define HUD_E_LATER -20                    /* the screen surface is not there yet: ask again */
 int  hud_install(void);                   /* verify firmware, install the display funnel (disp.c); 1 = installed, <0 = refused */
 void hud_remove(void);                    /* erase our pixels (both buffers), restore the firmware */
-void hud_seek(hud_elem *e, u32 now, int evf);   /* the camera uses e's place: move it to the nearest free one */
-#define HUD_EVF_X 1152                /* usual place of the battery tag in the viewfinder (1280 x 720) */
-#define HUD_EVF_Y 336
+/* the low 2 bits of R, G, B, A of a tag's pixels: how the compositor knows them again (the camera's own have A = 255 or 0) */
+#define HUD_SIG_MASK  0x03030303u
+#define HUD_SIG       0x01020102u
+int  hud_native_px(int x, int y, int w, int h);          /* pixels of the camera in this rect of the shown buffer */
 int  hud_showing(const hud_elem *e);        /* 1 = e's pixels are in the displayed buffer now */
 int  hud_installed(void);
 void hud_recheck(void);                   /* warm restart: site holds the original bytes again -> not installed */

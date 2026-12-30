@@ -133,16 +133,42 @@ static void under_rect(u32 fb, int x, int y, int w, int h, u32 from, u32 to)
         dcache_clean(d, (u32)w * 4);
     }
 }
+/* colours of the solid 'under' elements that cross a rect: a tag lies over them */
+static int under_cols(int x, int y, int w, int h, u32 *c)
+{
+    int n = 0; c[0] = c[1] = c[2] = 0;
+    for (int i = 0; i < n_elem && n < 3; i++) { hud_elem *o = &E[i];
+        if (o->under == 1 && o->want && o->x < x + w && x < o->x + o->w && o->y < y + h && y < o->y + o->h && o->solid != c[0] && o->solid != c[1]) c[n++] = o->solid; }
+    return n;
+}
+/* a tag: rows r0..r1 of its sprite (s = 0: take it away). Pixels of the camera stay as they are */
+static void under_sprite(u32 fb, int x, int y, int w, int r0, int r1, const u32 *s, const u32 *c)
+{
+    for (int r = r0; r < r1; r++) {
+        u32 *d = (u32 *)(fb + (u32)(y + r) * OSD_STRIDE + (u32)x * 4);
+        DC_CLEAN_INV(d, (u32)w * 4);
+        for (int i = 0; i < w; i++) { u32 v = d[i], p = s ? s[r * w + i] : 0;
+            if ((v & HUD_SIG_MASK) == HUD_SIG) d[i] = p; else if (p && (!v || v == c[0] || v == c[1] || v == c[2])) d[i] = p; }
+        dcache_clean(d, (u32)w * 4);
+    }
+}
 static void under_paint(hud_elem *e, u32 fb, int b)
 {
-    under_rect(fb, e->x, e->y, e->w, e->h, 0, e->solid);
+    if (e->under == 2) {
+        u32 c[3]; under_cols(e->x, e->y, e->w, e->h, c); under_sprite(fb, e->x, e->y, e->w, 0, e->h, e->spr[e->pub & 1], c);
+        for (int i = 0; i < n_elem; i++) { hud_elem *o = &E[i];          /* what it no longer covers is theirs again */
+            if (o->under == 1 && o->x < e->x + e->w && e->x < o->x + o->w && o->y < e->y + e->h && e->y < o->y + o->h) o->bseq[b] = 0; }
+    } else { under_rect(fb, e->x, e->y, e->w, e->h, 0, e->solid); e->bhash[b] = e->solid; }
     e->bx[b] = e->x; e->by[b] = e->y; e->bw[b] = e->w; e->bh[b] = e->h; e->bseq[b] = e->seq; e->bunk[b] = 0;
 }
 /* erase what e left in buffer b, if it is still ours */
 static void erase_in(hud_elem *e, u32 fb, int b)
 {
     if (!e->bw[b]) return;
-    if (e->under) under_rect(fb, e->bx[b], e->by[b], e->bw[b], e->bh[b], e->solid, 0);
+    if (e->under == 2) {
+        under_sprite(fb, e->bx[b], e->by[b], e->bw[b], 0, e->bh[b], 0, 0);
+        for (int i = 0; i < n_elem; i++) if (E[i].under == 1) E[i].bseq[b] = 0;
+    } else if (e->under) under_rect(fb, e->bx[b], e->by[b], e->bw[b], e->bh[b], e->bhash[b], 0);
     else if (owner(e, fb, b, e->bx[b], e->by[b], e->bw[b], e->bh[b]) == OWN_OURS) rows_write(fb, e->bx[b], e->by[b], e->bw[b], 0, e->bh[b], 0, 0, 0, 0);
     e->bw[b] = 0; e->bunk[b] = 0;
 }
@@ -168,6 +194,16 @@ static void compose_in(hud_elem *e, u32 fb, int b, u32 now)
     if (!any) e->bw[b] = 0;                                              /* fully transparent sprite: nothing of ours there */
 }
 
+int hud_native_px(int x, int y, int w, int h)
+{
+    u32 fb = osd_front(), c[3]; int n = 0; if (!installed || !fb) return 0;
+    under_cols(x, y, w, h, c);
+    for (int r = 0; r < h; r++) {
+        u32 *p = (u32 *)(fb + (u32)(y + r) * OSD_STRIDE + (u32)x * 4); DC_CLEAN_INV(p, (u32)w * 4);
+        for (int i = 0; i < w; i++) { u32 v = p[i]; if (v && (v & HUD_SIG_MASK) != HUD_SIG && v != c[0] && v != c[1] && v != c[2]) n++; }
+    }
+    return n;
+}
 static int any_shown(int b)
 {
     for (int i = 0; i < n_elem; i++) if (E[i].want || E[i].bw[b] || E[i].bw[b ^ 1]) return 1;
@@ -254,7 +290,7 @@ static void task_write(hud_elem *e, u32 now, u32 fb, int b, int hidden, u32 s0)
     }
     if (!show) return;
     if (e->bw[b] && e->bseq[b] == e->seq && e->bx[b] == e->x && e->by[b] == e->y) return;   /* already current */
-    if (e->under) {                                                      /* a few hundred pixels: one locked write */
+    if (e->under) {                                                      /* at most 160 x 64 pixels: one locked write */
         u32 irq; if (!task_lock(&irq)) return;
         if (swaps == s0 && osd_front() == fb) under_paint(e, fb, b);
         lock_rel(); irq_restore(irq); return;
@@ -500,52 +536,6 @@ void hud_tick(u32 now)
         task_write(e, now, fb, b, hidden, s0);
         if (swaps != s0 || hook_busy) return;
     }
-}
-
-/* A small tag (chip, battery) whose place the camera keeps using -- the camera's own Guide Line runs through it, touch tabs --
- * looks for the nearest free one. Menu closed, every tick; one strip of the shown buffer per call (read only, < 26,000 px),
- * rows from its usual height outwards. First clear of the icon bands and touch areas too, then any empty pixels. It stays
- * where it is until something of the camera comes there; after a menu it starts again from its usual place. Nowhere at all
- * (4 x 4 grid with diagonals): the chip tries again narrower, a long name is cut with an ellipsis. */
-#define SEEK_W 120
-void hud_seek(hud_elem *e, u32 now, int evf)
-{
-    static struct { u32 since; short n, moved; } K[2]; static short narrow[2];                  /* narrow: the full width while it is narrower */
-    if (!e || !installed || e->id < 1 || e->id > 2) return;
-    int q = e->id - 1, W = evf ? 1280 : SCR_W, H = evf ? 720 : SCR_H, w = e->w, h = e->h, st = cur_style, hx, hy;
-    if (e->slot == HUD_SLOT_FIXED) { hx = HUD_EVF_X; hy = HUD_EVF_Y; }
-    else { const pos *c = e->slot == HUD_SLOT_CHIP ? (st & HUD_ST_INFO_OFF ? C_CHIP_NOINFO : C_CHIP_INFO) : st & HUD_ST_MOVIE ? C_AUDIO_MOVIE : C_AUDIO_PHOTO; hx = c->x; hy = c->y; }
-    if (!e->want || hidden_reason_now()) {
-        if (K[q].moved) { K[q].moved = 0; if (e->slot == HUD_SLOT_FIXED) { u32 irq; hud_lock(&irq); e->x = hx; e->y = hy; hud_unlock(irq); } else { if (narrow[q]) { u32 irq; hud_lock(&irq); e->w = narrow[q]; e->placed = 0; e->dirty = 1; narrow[q] = 0; hud_unlock(irq); } cur_style = -1; } }
-        K[q].since = now - 200; K[q].n = 0; return;
-    }
-    if (hud_showing(e)) { K[q].since = now; K[q].n = 0; return; }
-    if (now - K[q].since < 500 || hook_busy) return;
-    u32 fb = osd_front(); if (!fb) return;
-    int rows = 2 * (H / 8), y, k;
-    do {
-        k = K[q].n++; if (k >= 2 * rows) {                                             /* nowhere: again in half a second, at once if it can be narrower */
-            K[q].n = 0; if (w <= SEEK_W || e->slot == HUD_SLOT_FIXED) { K[q].since = now; return; }
-            u32 irq; hud_lock(&irq); e->placed = 0; narrow[q] = (short)w; e->w = SEEK_W; e->dirty = 1; hud_unlock(irq); K[q].moved = 1; return;
-        }
-        int d = k % rows; y = hy + (d & 1 ? -(d + 1) / 2 : d / 2) * 8;
-    } while (y < 8 || y + h > H - 8);
-    u8 occ[1280 / 4]; for (int i = 0; i < W / 4; i++) occ[i] = 0;
-    for (int r = 0; r < h; r++) {
-        const u32 *p = (const u32 *)(fb + (u32)(y + r) * OSD_STRIDE);
-        DC_CLEAN_INV((void *)p, (u32)W * 4);
-        for (int i = 0; i < W; i++) if (p[i]) occ[i >> 2] = 1;
-    }
-    if (!evf && k < rows) nbn = hud_native_boxes(nb, 32);
-    int best = -1, bd = 1 << 30, run = 0;
-    for (int i = 2; i < W / 4 - 2; i++) {
-        run = occ[i] ? 0 : run + 1; if (run < w / 4) continue;
-        int x = (i + 1) * 4 - w, d = x < hx ? hx - x : x - hx;
-        if (d < bd && (evf || k >= rows || free_at(e, x, y, w, h))) { bd = d; best = x; }
-    }
-    if (best < 0) return;
-    u32 irq; hud_lock(&irq); e->x = best; e->y = y; e->placed = 1; e->yield_until = now; hud_unlock(irq);
-    K[q].moved = 1; K[q].since = now;
 }
 
 int hud_install(void)

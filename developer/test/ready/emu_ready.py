@@ -11,7 +11,7 @@ def check(what, ok):
 class Cam:
     def __init__(c, splash=2, surface=True):
         c.mu = mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB); mu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_A15); mu.mem_map(0, 0x8000000); mu.mem_map(0x30000000, 0x100000)
-        c.image(); mu.mem_write(0x880000, BIN); c.t = 5000
+        c.at = set(); c.image(); mu.mem_write(0x880000, BIN); c.t = 5000
         for a in (0x98b31e, 0x2e53c, 0x31ccc, 0x31d60, 0x43413c, 0x434028, 0x1b83a2, 0x2b57ba, 0x2b5780, 0x2b5b20):
             mu.hook_add(UC_HOOK_CODE, lambda uc, *_: (uc.reg_write(UC_ARM_REG_R0, 0), uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))), begin=a, end=a)
         c.call('test_entry'); c.w32(0x3dc3058 + 0x2c, SURF if surface else 0); c.w32(SURF + 0x10, 0x159d0d00); c.w32(SURF + 0x14, 0x1564cd00)
@@ -36,9 +36,9 @@ class Cam:
         c.call('test_progress', 1); c.t += 10; c.call('test_tick'); c.call('test_recheck'); c.t += 90; c.call('test_progress', 3); c.call('test_led', 4)
     def green(c):                                                                                    # the message on the visible screen, anywhere
         fb = OSD[c.front()]
-        for y in range(8, 472, 4):
+        for y in range(8, 472, 2):
             r = struct.unpack('<720I', c.mu.mem_read(fb + y * 5120, 2880))
-            if any(v & 0xffffff00 == 0x00ff0000 and v & 0xff for v in r): return True
+            if any(v & 0xffffff00 == 0x01fe0100 and v & 0xff for v in r): c.at.add(y); return True
         return False
     def run(c, ms, each=0):                                                                          # -> ms the message was visible
         seen = 0
@@ -59,6 +59,11 @@ def icons():
     for b in OSD:
         for y in range(50, 60): c.mu.mem_write(b + y * 5120 + 300 * 4, w)
     c.start(); s = c.run(9000); check('camera icons in its place: shown elsewhere %d ms, icons untouched' % s, ok(s) and all(c.mu.mem_read(b + y * 5120 + 300 * 4, 80) == w for b in OSD for y in range(50, 60)))
+def shutter():                                 # the electronic-shutter icon comes up 300 ms after the message, over its place: the message goes below it at once and stays, on every frame
+    c = Cam(); w = b'\xff' * 200; c.start(); c.run(300)
+    for b in OSD:
+        for y in range(44, 84): c.mu.mem_write(b + y * 5120 + 330 * 4, w)
+    s = 300 + c.run(9000, 60); at = c.at; check('electronic-shutter icon over its place: message for %d ms, at y %s, icon untouched' % (s, sorted(at)), ok(s) and at <= {50, 120} and 120 in at and all(c.mu.mem_read(b + y * 5120 + 330 * 4, 200) == w for b in OSD for y in range(44, 84)))
 def menu(): c = Cam(); c.start(); c.run(900); c.call('test_menu'); c.run(300); s = c.run(3000); check("NOVA's menu opened: the message does not come back afterwards", s == 0 and not c.call('test_pending'))
 def off(sp=0): c = Cam(sp); c.start(); s = c.run(5000); check('start-up indicator %s: nothing on the screen' % ('Off', 'LED')[sp], s == 0 and not c.call('test_installed'))
 def led(): off(1)
@@ -74,7 +79,7 @@ if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(fails != 0)
     from concurrent.futures import ThreadPoolExecutor
     import subprocess
-    names = 'quiet busy message playback late icons menu off led surface warm again'.split()
+    names = 'shutter quiet busy message playback late icons menu off led surface warm again'.split()
     with ThreadPoolExecutor(4) as p: rs = list(p.map(lambda k: subprocess.run([sys.executable, __file__, T, k], capture_output=True, text=True), names))
     for k, r in zip(names, rs): print((r.stdout or 'FAIL %s: %s\n' % (k, r.stderr[-200:])), end='')
     bad = sum(r.returncode != 0 for r in rs); print('emu_ready: %d cases, %d failed' % (len(rs), bad)); sys.exit(bad != 0)

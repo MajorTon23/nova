@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29, o .30, o .31 e o .32 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. Do .29 ao .33 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -375,9 +375,8 @@ No menu estilo câmera, SET em um item de liga/desliga ou de escolha dentro de u
 Estimativa pela tensão da bateria, só leitura. Endereço confirmado no firmware 1.2 e 1.3: a tarefa da bateria grava a tensão em `0x40a00` (1.3: `0x2a34d8` e `0x2a359c`). Faixas das barras da GX85, na tabela `0x5250e`: 7,56 / 7,12 / 6,66 V (na G80 são 7,50 / 7,07 / 6,56 V).
 
 - [ ] Depois de instalar, sem mexer em nada: nenhuma cápsula de bateria aparece (vem em Off).
-- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à direita em foto e embaixo em vídeo.
+- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à esquerda, no meio da altura.
 - [ ] Compare com as barras da câmera. 3 barras: 65% ou mais. 2 barras: de 35% a 65%. 1 barra: de 0% a 35%. Anote o que viu: 3 barras ____, 2 barras ____, 1 barra ____
-- [ ] Olhe pelo visor: a cápsula aparece à direita, sem cobrir ícones. Volte ao monitor: ela volta ao lugar de antes.
 - [ ] Grave 1 minuto. O número pode cair um pouco e voltar depois. Não deve ficar pulando. Antes ____, durante ____, depois ____
 - [ ] Mude para "When low". Com mais de 40% ela some. Em 30% ou menos ela aparece.
 - [ ] Se tiver um adaptador de tomada para a câmera: com ele ligado, a cápsula some. Se mostrar 100%, anote.
@@ -397,17 +396,20 @@ No visor a moldura ficava pequena, e os ícones da câmera na borda escondiam pe
 - [ ] Veja o vídeo no computador: a moldura não aparece nele, e a gravação não teve falhas.
 - [ ] Sem gravar, nenhuma moldura. Com a opção em OFF, gravar não mostra moldura.
 
-### majorton23.32: cápsulas com a grade da câmera ligada
+### majorton23.33: cápsulas fixas à esquerda
 
-Com a Guide Line da câmera ligada, a linha passava por dentro da cápsula do filme e ela não aparecia. A da bateria só aparecia no meio disparo. Agora as duas procuram o espaço livre mais perto.
+No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas procuravam outro lugar, e com o indicador de nível a da bateria não parava quieta. Agora as duas têm lugar fixo: à esquerda, no meio da altura, a do filme em cima e a da bateria embaixo. Linhas e ícones da câmera passam por cima delas.
 
-- [ ] Guide Line da câmera ligada (Custom > Monitor / Display), com um filme ou LUT escolhido e a bateria em "Always". Feche o menu e espere 3 segundos: as duas cápsulas aparecem, sem cobrir nenhuma linha nem ícone.
-- [ ] Repita com cada um dos tipos de grade da câmera.
-- [ ] Aperte até o meio disparo e solte, 3 vezes: as cápsulas não ficam pulando de lugar.
-- [ ] Abra e feche o menu da câmera: as duas voltam em até 3 segundos.
-- [ ] Repita a primeira linha pelo visor.
-- [ ] Com a grade, "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
-- [ ] Desligue a Guide Line, abra e feche o menu: as cápsulas voltam ao lugar de sempre. Ligue a grade de novo, se quiser.
+- [ ] Filme ou LUT escolhido, bateria em "Always", grade e indicador de nível ligados. Feche o menu: as duas cápsulas aparecem à esquerda, uma embaixo da outra.
+- [ ] Incline a câmera para todos os lados por uns 20 segundos: as cápsulas não saem do lugar, não piscam e não somem. O nível e a grade continuam inteiros, sem rastro.
+- [ ] Meio disparo, 3 vezes: continuam no lugar.
+- [ ] Troque o tipo de grade: continuam no lugar.
+- [ ] Mude entre foto e vídeo, e aperte DISP até voltar à primeira tela: mesmo lugar em todas as telas com imagem ao vivo.
+- [ ] Olhe pelo visor: também à esquerda, no meio da altura.
+- [ ] Obturador eletrônico ligado: desligue e ligue a câmera. "NOVA ready" desce para baixo do ícone e fica uns 3 segundos.
+- [ ] Obturador mecânico: desligue e ligue. "NOVA ready" aparece no lugar de sempre.
+- [ ] "Frame guide" em 2.39:1, "Safe area" em 90% e "Red frame while recording" em ON, grave 10 segundos: a moldura aparece, e guias e cápsulas continuam inteiras. Ao parar, só a moldura some.
+- [ ] "Frame guide" em 1:1 e "Outside the frame" em 40%: a área escura passa por trás das cápsulas. Ponha a bateria em Off e feche o menu: não fica buraco no escuro.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

@@ -32,20 +32,23 @@ static hud_elem *e_batt; static char batt_txt[8]; static int batt_on;
 static hud_elem *e_chip, *e_rec[NREC], *e_guide[NGUIDE], *e_dim[NDIM], *e_safe[NSAFE];
 static int d_key = -1, s_key = -1;
 static int ready, refused, n_guides;
-static char chip_txt[80]; static int chip_kind, chip_fixed;
+static char chip_txt[80]; static int chip_kind;
 /* b19: the start-up chip (kinds 5/6) sits at TOP CENTRE, just below the camera's top icon row (P / STD / flash / MP4 /
- * 4:3 L / RAW / AFS / metering / battery, y 8..40): x (720-176)/2 = 272, y 50..74. Notes and the look go back to the
- * chip slot (hud_layout's free place) afterwards. */
+ * 4:3 L / RAW / AFS / metering / battery, y 8..40): x (720-176)/2 = 272, y 50..74. Notes and the look go to
+ * the tags' place at the left afterwards. */
 #define CHIP_BOOT_X ((SCR_W - CHIP_W) / 2)
 #define CHIP_BOOT_Y 50
-int hud_layout(void);
+#define CHIP_BOOT_LOW 120                    /* below the second icon row (y 62..116) */
+static int in_tags(int x, int y, int w, int h);
 static int g_key = -1;
 volatile u32 ovl_counts[4];               /* for the PC tools / emulator: installs, band claims, guide rebuilds, redraws */
 
 static void draw_begin(u32 *px, int w, int h) { g_target(px, 0, 0, w, h, w); g_noclip(); }
 static void draw_end(u32 *px, int w, int h) { g_to_osd(px, w, h, w); ovl_counts[3]++; }
-static void d_chip(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_chip(w, h, chip_txt, chip_kind); draw_end(px, w, h); }
-static void d_batt(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_batt(w, h, batt_txt, batt_on - 1); draw_end(px, w, h); }
+/* the tags' pixels get the compositor's mark in the low bits (not visible) */
+static void sign(u32 *p, int n) { for (int i = 0; i < n; i++) p[i] = (p[i] & 0xffu) < 4 ? 0 : (p[i] & ~HUD_SIG_MASK) | HUD_SIG; }
+static void d_chip(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_chip(w, h, chip_txt, chip_kind); draw_end(px, w, h); sign(px, w * h); }
+static void d_batt(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_batt(w, h, batt_txt, batt_on - 1); draw_end(px, w, h); sign(px, w * h); }
 static u32 osd(u32 c) { u32 a = c >> 24; return a ? (c << 8) | a : 0; }
 
 /* The OSD buffers are 1280 x 720: the monitor shows their top left 720 x 480, the viewfinder all of it. */
@@ -65,8 +68,8 @@ static void rec_layout(int evf)
 }
 static void setup(void)
 {
-    e_chip = hud_add(1, HUD_SLOT_CHIP, CHIP_W, CHIP_H, spr_chip, 0, d_chip, 0);
-    e_batt = hud_add(2, HUD_SLOT_AUDIO, BATT_W, BATT_H, spr_batt, 0, d_batt, 0);
+    if ((e_chip = hud_add(1, HUD_SLOT_FIXED, CHIP_W, CHIP_H, spr_chip, 0, d_chip, 0))) e_chip->under = 2;
+    if ((e_batt = hud_add(2, HUD_SLOT_FIXED, BATT_W, BATT_H, spr_batt, 0, d_batt, 0))) e_batt->under = 2;
     for (int i = 0; i < NGUIDE; i++) e_guide[i] = hud_add_solid(20, 72, 2, 0xffu);
     for (int i = 0; i < NDIM; i++) e_dim[i] = hud_add_solid(30, 4, 4, 0xffu);
     for (int i = 0; i < NSAFE; i++) e_safe[i] = hud_add_solid(31, 4, 4, 0xffu);
@@ -85,13 +88,13 @@ static int tiles(hud_elem **pool, int *n, int max, int xs, int ys, int xe, int y
         if (*n >= max) return k;
         hud_elem *e = pool[(*n)++]; if (!e) continue;
         int x0 = (xs + w * c / nc) & ~3, x1 = c == nc - 1 ? xe : (xs + w * (c + 1) / nc) & ~3, y0 = ys + h * r / nr, y1 = ys + h * (r + 1) / nr;
-        e->w = x1 - x0; e->h = y1 - y0; e->solid = col; hud_place(e, x0, y0); e->seq++; e->want = e->w > 0 && e->h > 0; k++;
+        e->w = x1 - x0; e->h = y1 - y0; e->solid = col; hud_place(e, x0, y0); e->under = (u16)in_tags(x0, y0, e->w, e->h); e->seq++; e->want = e->w > 0 && e->h > 0; k++;
     }
     return k;
 }
 static void dim_update(void)
 {
-    static const u8 A[6] = { 0, 51, 102, 153, 204, 255 };
+    static const u8 A[6] = { 0, 51, 102, 153, 204, 254 };
     int x0, y0, x1, y1, a = 0, b = 0; hud_image_rect(&x0, &y0, &x1, &y1);
     int kind = cfg.guide_dim > 0 && cfg.guide_dim <= 5 ? feat_guide_lines(x0, y0, x1, y1, &a, &b) : 0;
     if (x0 < 8) x0 = 8; if (y0 < 8) y0 = 8; if (x1 > SCR_W - 8) x1 = SCR_W - 8; if (y1 > SCR_H - 8) y1 = SCR_H - 8;   /* the 0..7 px margin is the recording frame's */
@@ -111,7 +114,7 @@ static void safe_update(void)
     int key = cfg.safe | cfg.guide_color << 3 | x0 << 9 | y0 << 19;
     if (key == s_key) return;
     s_key = key;
-    u32 irq; hud_lock(&irq); int n = 0; u32 c = osd(feat_guide_colour());
+    u32 irq; hud_lock(&irq); int n = 0; u32 c = osd(feat_guide_colour()) & ~1u;
     for (int i = 0; i < NSAFE; i++) if (e_safe[i]) e_safe[i]->want = 0;
     if (cfg.safe == 1 || cfg.safe == 2) {
         int pc = cfg.safe == 1 ? 5 : 10, w = x1 - x0, h = y1 - y0, l = x0 + w * pc / 100, r = x1 - w * pc / 100, t = y0 + h * pc / 100, bo = y1 - h * pc / 100;
@@ -120,18 +123,29 @@ static void safe_update(void)
     }
     hud_unlock(irq);
 }
-/* battery tag. Monitor: hud_layout()'s free place at the right. Viewfinder: there that place would be the middle of the
- * picture, so the same spot at its own right edge. hud_seek() moves it (and the chip) while something of the camera is there. */
-static void batt_update(u32 now)
+/* film chip and battery tag: always at the far left, one above the other, half-way down -- between the camera's left icon
+ * column (to y 224) and its bottom left icons (from 328), just below the line of a 4 x 4 grid (240). They lie under the
+ * camera's icons and lines, so neither the Guide Line nor the level gauge hides or moves them. Viewfinder: same spot of
+ * its 1280 x 720. The start-up chip keeps its place at the top, or one below the second icon row when icons are there
+ * (electronic shutter). */
+#define TAG_X(evf)  ((evf) ? 16 : 8)
+#define TAG_Y(evf)  ((evf) ? 366 : 244)
+static int in_tags(int x, int y, int w, int h)               /* a solid that crosses a tag's place must lie under it */
 {
-    static int evf; char t[8]; int on = batt_tag(t), v = p_peek32(ACT_OUT) == 1;
+    static const short Z[4][4] = { { 8, 244, 176, 48 }, { 16, 366, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H } };
+    for (int i = 0; i < 4; i++) if (x < Z[i][0] + Z[i][2] && Z[i][0] < x + w && y < Z[i][1] + Z[i][3] && Z[i][1] < y + h) return 1;
+    return 0;
+}
+static void put(hud_elem *e, int x, int y)
+{
+    if (!e || (e->placed && e->x == x && e->y == y)) return;
+    u32 irq; hud_lock(&irq); hud_place(e, x, y); hud_unlock(irq);
+}
+static void batt_update(void)
+{
+    char t[8]; int on = batt_tag(t);
     if (on && on != batt_on) { for (int i = 0; i < 8; i++) { batt_txt[i] = t[i]; if (!t[i]) break; } batt_on = on; hud_invalidate(e_batt); }
-    if (v != evf) { u32 irq; hud_lock(&irq);
-        if (v) { e_batt->slot = HUD_SLOT_FIXED; e_batt->x = HUD_EVF_X; e_batt->y = HUD_EVF_Y; e_batt->placed = 1; }
-        else { e_batt->slot = HUD_SLOT_AUDIO; e_batt->placed = 0; }
-        hud_unlock(irq); evf = v; if (!v) hud_layout(); }
     if ((e_batt->want != 0) != (on != 0)) hud_show(e_batt, on != 0);
-    for (int i = 0; i < 2; i++) hud_seek(e_batt, now, v);
 }
 int ovl_ready(void) { return ready; }
 /* install the present hook (once) and register the elements; 0 = HUD not available (overlays stay off) */
@@ -154,16 +168,16 @@ static void guides_update(void)
     g_key = key; ovl_counts[2]++;
     u32 irq; hud_lock(&irq);                                             /* re-shape the pool while the hook is out */
     for (int i = 0; i < NGUIDE; i++) if (e_guide[i]) e_guide[i]->want = 0;
-    u32 c = osd(feat_guide_colour()); n_guides = 0;
+    u32 c = osd(feat_guide_colour()) & ~1u; n_guides = 0;
     if (kind == 1) {                                                    /* letterbox: two horizontal lines, 10 segments each */
         int lw = x1 - x0, seg = (lw / 10) & ~3; if (seg > 72) seg = 72;
         for (int l = 0; l < 2; l++) for (int k = 0; k < 10 && n_guides < NGUIDE; k++) { hud_elem *e = e_guide[n_guides++]; if (!e) continue;
-            e->w = seg; e->h = 2; e->solid = c; hud_place(e, x0 + (lw - 10 * seg) / 2 + k * seg, l ? b : a); e->seq++; e->want = 1; }
+            e->w = seg; e->h = 2; e->solid = c; hud_place(e, x0 + (lw - 10 * seg) / 2 + k * seg, l ? b : a); e->under = (u16)in_tags(e->x, e->y, e->w, e->h); e->seq++; e->want = 1; }
     } else if (kind == 2) {                                             /* pillarbox: two vertical lines, 8 segments each */
         int lh = y1 - y0, seg = lh / 8; if (seg > 60) seg = 60;
         for (int l = 0; l < 2; l++) { int x = (l ? b : a) & ~1;
             for (int k = 0; k < 8 && n_guides < NGUIDE; k++) { hud_elem *e = e_guide[n_guides++]; if (!e) continue;
-                e->w = 2; e->h = seg; e->solid = c; hud_place(e, x, y0 + (lh - 8 * seg) / 2 + k * seg); e->x = x; e->seq++; e->want = 1; } }
+                e->w = 2; e->h = seg; e->solid = c; hud_place(e, x, y0 + (lh - 8 * seg) / 2 + k * seg); e->x = x; e->under = (u16)in_tags(x, e->y, 2, seg); e->seq++; e->want = 1; } }
     }
     hud_unlock(irq);
 }
@@ -177,17 +191,12 @@ void ovl_tick(u32 now)
     /* chip */
     int same = k == chip_kind; for (int i = 0; same && (t[i] || chip_txt[i]); i++) if (t[i] != chip_txt[i]) same = 0;
     if (!same) { for (int i = 0; i < 80; i++) { chip_txt[i] = t[i]; if (!t[i]) break; } chip_kind = k; hud_invalidate(e_chip); }
-    { int boot = (k & 0xff) == 5 || (k & 0xff) == 6;
-      static u32 since; static int other;                                /* "ready" cannot get its place (camera icons there): try a free one, then the first again */
-      if ((k & 0xff) != 6) { since = now; other = 0; } else if (hud_showing(e_chip)) since = now; else if (now - since >= 700) { since = now; other ^= 1; }
-      if (boot && other) boot = 2;
-      if (boot != chip_fixed) { u32 irq; hud_lock(&irq);
-          if (boot == 1) { e_chip->slot = HUD_SLOT_FIXED; hud_place(e_chip, CHIP_BOOT_X, CHIP_BOOT_Y); }
-          else { e_chip->slot = HUD_SLOT_CHIP; e_chip->placed = 0; }
-          hud_unlock(irq); chip_fixed = boot; if (boot != 1) hud_layout(); } }
+    { int evf = p_peek32(ACT_OUT) == 1, boot = (k & 0xff) == 5 || (k & 0xff) == 6; static int low;
+      if (!boot) low = 0; else if (!low && !hud_hidden_reason() && hud_native_px(CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H) > 120) low = 1;   /* an icon, not a grid line */
+      if (boot) put(e_chip, CHIP_BOOT_X, low ? CHIP_BOOT_LOW : CHIP_BOOT_Y); else put(e_chip, TAG_X(evf), TAG_Y(evf));
+      put(e_batt, TAG_X(evf), TAG_Y(evf) + CHIP_H + 4); }
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
-    if (e_chip && e_chip->slot == HUD_SLOT_CHIP) for (int i = 0; i < 2; i++) hud_seek(e_chip, now, p_peek32(ACT_OUT) == 1);
-    if (e_batt) batt_update(now);
+    if (e_batt) batt_update();
     /* recording frame */
     int rf = cfg.rec_frame2 && p_recording(); rec_layout(p_peek32(ACT_OUT) == 1);
     for (int i = 0; i < NREC; i++) if (e_rec[i] && (e_rec[i]->want != 0) != rf) e_rec[i]->want = rf;

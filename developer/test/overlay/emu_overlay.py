@@ -24,33 +24,50 @@ class Cam(E.Cam):
 def box(p, f):                                                       # bounding box and number of the pixels f accepts
     k = [i for i, v in enumerate(p) if v and f(v)]
     return (min(i % W for i in k), k[0] // W, max(i % W for i in k) + 1, k[-1] // W + 1, len(k)) if k else None
-batt = lambda v: v & 0xff00ffff == 0x0000c0ff
+batt = lambda v: v & 0xff00ffff == 0x0100c1fe                        # flat test colours with the compositor's mark in the low bits
+CHIP = 0x81828182; TAGS = ((8, 244), (16, 366)); LINE = 0xfffffffe
 def tag(c, b=None): return box(c.px(b), batt)
 def at(x, y): return (x, y, x + 88, y + 20, 88 * 20)
+HOME = at(8, 272); HOME_EVF = at(16, 394)
+def tags_ok(c, evf, bufs=(0, 1), chip=1):                           # both tags whole at their place, except exactly the camera's pixels, which are whole too
+    x0, y0 = TAGS[evf]
+    for b in bufs:
+        p = c.px(b); nat = {r * W + q for x, y, a, d in c.native for r in range(y, y + d) for q in range(x, x + a)}
+        if any(p[i] != ICON for i in nat): return False
+        for x, y, w, h, f in ((x0, y0, 176, 24, lambda v: v == CHIP), (x0, y0 + 28, 88, 20, batt))[0 if chip else 1:]:
+            if any(not f(p[r * W + q]) for r in range(y, y + h) for q in range(x, x + w) if r * W + q not in nat): return False
+        if sum(v == CHIP or batt(v) for v in p) > (176 * 24 if chip else 0) + 88 * 20: return False
+    return True
 def native_ok(c): return all(box(c.px(b), lambda v: v == ICON) == box_of(c.native) for b in (0, 1))
 def box_of(n): return (min(x for x, *_ in n), min(y for _, y, *_ in n), max(x + w for x, _, w, _ in n), max(y + h for _, y, _, h in n), sum(w * h for *_, w, h in n))
 def clean(c): return all(not any(v and v != ICON for v in c.px(b)) for b in (0, 1))
 def battery():
     c = Cam(); c.go(); check('battery tag off: nothing on the screen, HUD not even installed', clean(c) and not c.call('test_installed'))
-    c = Cam(batt=1); c.go(); check('photo, monitor: at the right, 65 %% %s' % (tag(c),), tag(c) == at(608, 224) and all(v >> 16 == 65 for v in c.px() if v))
-    c.go(9, 0); check('no redraw by the camera: it stays', tag(c) == at(608, 224))
-    c.w8(0x1f5d0c8 + 0x348, 0x27); c.go(); check('movie mode: below, nothing left in the old place', tag(c, 0) == tag(c, 1) == at(208, 404))
+    c = Cam(batt=1); c.go(); check('photo, monitor: far left, half-way down, 65 %% %s' % (tag(c),), tag(c) == HOME and all(v >> 16 & 0xfc == 64 for v in c.px() if v))
+    c.go(9, 0); check('no redraw by the camera: it stays', tag(c) == HOME)
+    c.w8(0x1f5d0c8 + 0x348, 0x27); c.go(); check('movie mode: same place', tag(c, 0) == tag(c, 1) == HOME)
     c.w32(SYM['batt_mode'], 0); c.go(3, 0); c.go(); check('switched off: gone from both buffers', clean(c))
 def mains():
     c = Cam(batt=1); c.go(); c.w16(0x40a00, 1200); c.go(30); a = clean(c); c.w16(0x40a00, 756); c.go(30); b = tag(c); c.w32(SYM['test_bars'], 0xffffffff); c.go(30)
-    check('mains adapter: gone, and back with the battery', a and b == at(608, 224) and clean(c))
+    check('mains adapter: gone, and back with the battery', a and b == HOME and clean(c))
 def viewfinder():
-    c = Cam(batt=1, evf=1); c.go(); check('viewfinder: at its right edge %s' % (tag(c),), tag(c) == at(1152, 336))
-    c.out(0); c.go(); a = tag(c, 0), tag(c, 1); c.out(1); c.go(); check('monitor and back: one tag each time, nothing left behind', a == (at(608, 224),) * 2 and tag(c, 0) == tag(c, 1) == at(1152, 336))
-def under_icons():
-    c = Cam(batt=1, evf=1); c.native = [(1160, 340, 40, 30)]; c.go(50); check('viewfinder, camera icons in its place: next place %s, icons whole' % (tag(c),), tag(c) == at(1072, 336) and native_ok(c))
-    c = Cam(batt=1); c.native = [(620, 230, 40, 30)]; c.go(20); check('monitor, a camera icon in its place: it moves beside it %s, the icon whole' % (tag(c),), tag(c) == at(532, 224) and native_ok(c)); c.native = []; c.go(20); check('icon gone: it does not jump back', tag(c) == at(532, 224))
-    c.w32(0x1d6dbd4, 2); c.go(6); c.w32(0x1d6dbd4, 1); c.go(12); check('after a menu: its usual place again', tag(c) == at(608, 224))
+    c = Cam(batt=1, evf=1); c.w32(SYM['test_note'], 1); c.go(); check('viewfinder: far left too', tags_ok(c, 1))
+    c.out(0); c.go(); a = tags_ok(c, 0); c.out(1); c.go(); check('monitor and back: one of each every time, nothing left behind', a and tags_ok(c, 1))
+def level(evf=0):                                                    # the level gauge and its line move all the time, once right across the tags
+    c = Cam(batt=1, evf=evf); c.w32(SYM['test_note'], 1); c.go(); bad = 0; k = 3 if evf else 2
+    for i in range(40):
+        y = (180 + 4 * i) * k // 2; c.native = [(0, y, 700, 3), (60, y + 20, 30, 12), (240 * k // 2, 0, 2, 480 * k // 2), (100, 0, 2, 480 * k // 2)]; c.t += 30; c.draw(); f = c.front(); bad += not tags_ok(c, evf, (f,)); c.call('test_tick'); bad += not tags_ok(c, evf, (f,))
+    check('%s, level gauge moving across, 40 frames: the tags never move or vanish, the gauge is whole (%d bad)' % ('viewfinder' if evf else 'monitor', bad), bad == 0)
+    c.native = []; c.go(); a = tags_ok(c, evf); c.w32(SYM['test_note'], 0); c.w32(SYM['batt_mode'], 0); c.go(3, 0); c.go(); check('gauge gone: whole again; switched off: nothing left', a and clean(c))
+def level_evf(): level(1)
 def hidden():
-    c = Cam(batt=1); c.go(); c.w32(0x1d6dbd4, 2); c.go(6); a = clean(c); c.w32(0x1d6dbd4, 1); c.go(12); check('camera menu or playback: hidden, then back', a and tag(c) == at(608, 224))
-def together():
-    c = Cam(guides=6, dim=2, safe=2, batt=1, aspect=0x200); c.w32(SYM['test_note'], 1); c.go(12); n = box(c.px(), lambda v: v == 0x80808080); g = box(c.px(), lambda v: v == 0xffffffff)
-    check('with film chip, 1:1 guide, darkening and safe area: tag %s, chip %s' % (tag(c), n), tag(c) == at(608, 224) and n and n[4] == 176 * 24 and g)
+    c = Cam(batt=1); c.go(); c.w32(0x1d6dbd4, 2); c.go(6); a = clean(c); c.w32(0x1d6dbd4, 1); c.go(12); check('camera menu or playback: hidden, then back', a and tag(c) == HOME)
+def dark(g, asp):                                                    # darkening, guide and safe-area lines of NOVA under the tags; tags come, change and go without a hole
+    c = Cam(guides=g, dim=2, safe=1, frame=1, aspect=asp); c.rec(1); c.go(12); a = c.px(0), c.px(1); f0 = c.front(); c.w32(SYM['test_note'], 1); c.w32(SYM['batt_mode'], 1); c.go(3, 0); b = tags_ok(c, 0, (c.front(),)); c.go(9); b2 = tags_ok(c, 0)
+    p = c.px(0); same = all(q == v or q == CHIP or batt(q) for v, q in zip(a[0], p)); c.w32(SYM['test_note'], 0); c.go(3, 0); c.w32(SYM['batt_mode'], 0); c.go(3, 0); e = c.px() == a[0]; c.go(9)
+    check('guide %d, picture %x, darkening, safe area: tags whole over them, nothing else changed; gone without a hole' % (g, asp >> 8), a[0] == a[1] and b and b2 and same and e and (c.px(0), c.px(1)) == a)
+def dark_1(): dark(6, 0x200); dark(8, 0x300)
+def dark_2(): dark(1, 0x200); dark(7, 0x100)
 RED = 0xeb2828fe; TABS = [(640, 100, 80, 60), (640, 200, 80, 60), (0, 440, 60, 40), (300, 0, 40, 30)]      # touch tabs and icons that reach the edge of the monitor
 def edge(i, w, h): x, y = i % W, i // W; return x < w and y < h and (x < 4 or y < 4 or x >= w - 4 or y >= h - 4)
 def frame_ok(c, w, h, on=1, bufs=(0, 1), others=0):                 # red on every edge pixel the camera left free, nowhere else
@@ -97,18 +114,12 @@ def grid(kind):
             w, h = (1280, 720) if evf else (720, 480); x0, x1, y0, y1 = r[0] * w // 720, r[1] * w // 720, r[2] * h // 480, r[3] * h // 480
             for movie in (0, 1):
                 c = Cam(guides=1, safe=1, frame=1, batt=1, evf=evf, movie=movie, aspect=asp); c.w32(SYM['test_note'], 1); s = lambda x, y, a, b: (x * w // 720, y * h // 480, a * w // 720, b * h // 480)
-                c.native = lines(kind, w, h, x0, x1, y0, y1) + [s(8, 8, 706, 40), s(100, 66, 300, 40), s(8, 116, 64, 108), s(640, 170, 80, 60), s(640, 240, 80, 60), s(8, 440, 704, 30)]
-                c.go(60); p = c.px(); t, n = tag(c), box(p, lambda v: v == 0x80808080); c.go(40); same = (t, n) == (tag(c), box(c.px(), lambda v: v == 0x80808080))
-                nat = all(all(p[q * W + x] == ICON and p[q * W + x + a - 1] == ICON for q in (y, y + d - 1)) for x, y, a, d in c.native)
-                check('%s, %s, %s, picture %x: battery %s, film chip %s wide %s' % (kind, 'viewfinder' if evf else 'monitor', 'video' if movie else 'photo', asp >> 8, t and t[:2], n and n[:2], n and n[2] - n[0]), t and n and t[4] == 1760 and n[4] in (4224, 120 * 24) and nat and same)
-def narrow():
-    c = Cam(aspect=0x200); c.w32(SYM['test_note'], 1); f = lambda: (lambda n: n and (n[0], n[1], n[4]))(box(c.px(), lambda v: v == 0x80808080)); c.go(); a = f()
-    c.native = [(x, 0, 2, 480) for x in range(130, 720, 130)]; c.go(80); b = f(); c.native = []; c.w32(0x1d6dbd4, 2); c.go(6); h = clean(c); c.w32(0x1d6dbd4, 1); c.go(12)
-    check('film chip: no room for its width, narrower %s; full width again after a menu' % (b,), a == (208, 122, 4224) and b and b[2] == 120 * 24 and h and f() == a)
+                c.native = lines(kind, w, h, x0, x1, y0, y1) + [s(8, 8, 706, 40), s(100, 66, 300, 40), s(8, 116, 64, 108), s(640, 170, 80, 60), s(640, 240, 80, 60), s(0, 328, 112, 92), s(8, 440, 704, 30)]
+                c.go(12); a = tags_ok(c, evf); c.go(9, 0); check('%s, %s, %s, picture %x: both tags at their place, lines and icons whole' % (kind, 'viewfinder' if evf else 'monitor', 'video' if movie else 'photo', asp >> 8), a and tags_ok(c, evf))
 def grid_1(): grid('thirds')
 def grid_2(): grid('diagonals')
 def grid_3(): grid('cross')
-CASES = 'narrow grid_1 grid_2 grid_3 battery mains viewfinder under_icons hidden together frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
+CASES = 'grid_1 grid_2 grid_3 battery mains viewfinder level level_evf hidden dark_1 dark_2 frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
 if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(E.fails != 0)
     from concurrent.futures import ThreadPoolExecutor
