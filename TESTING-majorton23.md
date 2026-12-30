@@ -271,44 +271,44 @@ Relato do testador (28/12/2026): ligando só pela chave, a mensagem nem sempre a
 
 Relato do testador (28/12/2026): depois de receitas aplicadas no .19 e de trocar de filme, sobraram Contrast +10, Strength 70% e Grain Off (valores da R2), sem nenhuma receita para remover. No .21, aplicar e remover a R2 com o Portra 400 devolveu tudo como antes: aprovado na câmera.
 
-- [ ] Fine-tune > "Reset look adjustments" mostra "None" sem ajustes e "Changed" com algum.
-- [ ] Com Strength 70%, Contrast +10, Grain Off, WB warmth +3 e um ajuste no HSL, use a opção: tudo volta ao neutro, e o filme e o LUT continuam.
-- [ ] "Cancel" não muda nada.
-- [ ] Com uma receita em uso, use a opção e depois remova a receita: volta o filme de antes, sem ajustes.
-- [ ] Tire a bateria por 10 segundos e ligue: continua limpo.
+- [x] Fine-tune > "Reset look adjustments" mostra "None" sem ajustes e "Changed" com algum.
+- [x] Com Strength 70%, Contrast +10, Grain Off, WB warmth +3 e um ajuste no HSL, use a opção: tudo volta ao neutro, e o filme e o LUT continuam.
+- [x] "Cancel" não muda nada.
+- [x] Com uma receita em uso, use a opção e depois remova a receita: volta o filme de antes, sem ajustes.
+- [x] Tire a bateria por 10 segundos e ligue: continua limpo.
 
 ### majorton23.23: categorias de filme no Try live
 
-- [ ] Em Film, aperte DISP. (Try live): a faixa mostra a categoria, com ▲▼ ao lado, e o filme.
-- [ ] ▲ e ▼ trocam a categoria sem sair do Try live, e a imagem muda para o filme dela.
-- [ ] ◀ ▶ e o disco continuam trocando o filme dentro da categoria.
-- [ ] Se Favorites ou Recent estiver vazia, ela é pulada. Com pelo menos um favorito, Favorites aparece.
-- [ ] Deslizar o dedo para cima ou para baixo na tela também troca a categoria.
-- [ ] DISP. ou Fn2: volta o filme que estava antes, e a lista fica na categoria em que você parou.
-- [ ] SET: o filme da tela fica carregado.
-- [ ] Troque de categoria várias vezes seguidas, rápido: a câmera não trava nem mostra a imagem com cor errada.
+- [x] Em Film, aperte DISP. (Try live): a faixa mostra a categoria, com ▲▼ ao lado, e o filme.
+- [x] ▲ e ▼ trocam a categoria sem sair do Try live, e a imagem muda para o filme dela.
+- [x] ◀ ▶ e o disco continuam trocando o filme dentro da categoria.
+- [x] Se Favorites ou Recent estiver vazia, ela é pulada. Com pelo menos um favorito, Favorites aparece.
+- [x] Deslizar o dedo para cima ou para baixo na tela também troca a categoria.
+- [x] DISP. ou Fn2: volta o filme que estava antes, e a lista fica na categoria em que você parou.
+- [x] SET: o filme da tela fica carregado.
+- [x] Troque de categoria várias vezes seguidas, rápido: a câmera não trava nem mostra a imagem com cor errada.
 
 ### majorton23.24: destaque nas listas longas
 
 Relato do testador (28/12/2026): em Interface, ▲ logo ao entrar ia para a última opção e o destaque sumia.
 
-- [ ] Interface: logo ao entrar, aperte ▲. Vai para a última opção, com o destaque nela e a explicação no painel da direita.
-- [ ] Continue subindo até a primeira opção: o destaque acompanha o caminho todo.
-- [ ] Na última opção, aperte ▼: volta para a primeira, com o destaque. Repita a volta completa três vezes.
-- [ ] Segure ou aperte ▲▼ rápido, passando pelo começo e pelo fim da lista: ao parar, o destaque está na opção certa.
-- [ ] Live LUT, em uma categoria com muitos LUTs: o mesmo, com ▲ logo ao entrar.
-- [ ] O mesmo em Colour & FX, Video, Exposure & Focus, Tools, Fine-tune e About.
-- [ ] Se usar o menu clássico (Menu style): a barra acompanha a opção ao dar a volta na lista.
+- [x] Interface: logo ao entrar, aperte ▲. Vai para a última opção, com o destaque nela e a explicação no painel da direita.
+- [x] Continue subindo até a primeira opção: o destaque acompanha o caminho todo.
+- [x] Na última opção, aperte ▼: volta para a primeira, com o destaque. Repita a volta completa três vezes.
+- [x] Segure ou aperte ▲▼ rápido, passando pelo começo e pelo fim da lista: ao parar, o destaque está na opção certa.
+- [x] Live LUT, em uma categoria com muitos LUTs: o mesmo, com ▲ logo ao entrar.
+- [x] O mesmo em Colour & FX, Video, Exposure & Focus, Tools, Fine-tune e About.
+- [x] Se usar o menu clássico (Menu style): a barra acompanha a opção ao dar a volta na lista.
 
 ### majorton23.25: data do salvamento inteira
 
 Relato do testador (29/12/2026): o salvamento e a data funcionam, também depois de tirar a bateria, mas "Up to date" com a data não cabia na linha nem no painel. O testador aprovou tudo o que vem antes da sessão 4 da bateria geral.
 
-- [ ] Tools, em "NOVA settings": mude um ajuste, feche o menu, espere 10 segundos e abra Tools. Aparece "Saved" e, na linha de baixo, a data com a hora, inteiras.
-- [ ] O painel ao lado mostra o mesmo, em duas linhas, com a explicação logo abaixo.
-- [ ] Tire a bateria por 10 segundos e ligue: "Up to date" em cima e a mesma data e hora embaixo, nos dois lugares.
-- [ ] Mude um ajuste e volte a Tools sem fechar o menu: "Saving after the menu closes" aparece inteiro.
-- [ ] About: em "NOVA", o painel ao lado mostra a versão inteira (1.0.0-cn.20261221).
+- [x] Tools, em "NOVA settings": mude um ajuste, feche o menu, espere 10 segundos e abra Tools. Aparece "Saved" e, na linha de baixo, a data com a hora, inteiras.
+- [x] O painel ao lado mostra o mesmo, em duas linhas, com a explicação logo abaixo.
+- [x] Tire a bateria por 10 segundos e ligue: "Up to date" em cima e a mesma data e hora embaixo, nos dois lugares.
+- [x] Mude um ajuste e volte a Tools sem fechar o menu: "Saving after the menu closes" aparece inteiro.
+- [x] About: em "NOVA", o painel ao lado mostra a versão inteira (1.0.0-cn.20261221).
 
 ### majorton23.26: NOVA Fn com o botão segurado
 
@@ -329,17 +329,40 @@ Relato do testador (29/12/2026): em Fn3 e Fn4, a função do NOVA entrava em con
 
 Relato do testador (29/12/2026, .26): segurar aciona o NOVA e o toque rápido faz a função original, mas a lista de receitas piscava e sumia.
 
-- [ ] NOVA Fn A em Fn4 com "Recipe picker" (é o que está salvo no seu cartão). **Segure** Fn4 por meio segundo e solte: a lista de receitas abre e **continua na tela**.
-- [ ] Na lista aberta assim: ▲▼ mudam de receita, SET aplica, e Fn2 fecha e volta à imagem da câmera.
-- [ ] O mesmo com Fn3: segurar abre e a lista fica; o toque rápido faz a função original.
-- [ ] Troque a função para "Open NOVA" e segure: o menu do NOVA abre e fica na tela. Repita 5 vezes, abrindo e fechando.
-- [ ] Continue segurando o botão por 3 segundos depois que a tela abrir: ela não pisca nem fecha.
-- [ ] Na reprodução de fotos e nos menus da câmera, Fn3 e Fn4 funcionam como sempre.
-- [ ] "Apply at start-up" ligado, bateria fora por 10 segundos: segurar funciona sem abrir o menu antes.
-- [ ] "Apply at start-up" desligado, bateria fora: segurar não chama o NOVA, e o botão é só da câmera.
-- [ ] Ponha o botão em Off: o Fn volta a ser só da câmera. Depois, deixe tudo como prefere.
-- [ ] Fn de toque: na câmera, deixe as abas Fn de toque visíveis. Em NOVA Fn B escolha "Touch Fn5" e "Recipe picker". Toque no ícone Fn5 na tela: a lista abre e fica? Anote também como o ícone aparece: ____
-- [ ] Se o de toque funcionar, ponha em Off: o Fn5 volta à função original.
+- [x] NOVA Fn A em Fn4 com "Recipe picker" (é o que está salvo no seu cartão). **Segure** Fn4 por meio segundo e solte: a lista de receitas abre e **continua na tela**.
+- [x] Na lista aberta assim: ▲▼ mudam de receita, SET aplica, e Fn2 fecha e volta à imagem da câmera.
+- [x] O mesmo com Fn3: segurar abre e a lista fica; o toque rápido faz a função original.
+- [x] Troque a função para "Open NOVA" e segure: o menu do NOVA abre e fica na tela. Repita 5 vezes, abrindo e fechando.
+- [x] Continue segurando o botão por 3 segundos depois que a tela abrir: ela não pisca nem fecha.
+- [x] Na reprodução de fotos e nos menus da câmera, Fn3 e Fn4 funcionam como sempre.
+- [x] "Apply at start-up" ligado, bateria fora por 10 segundos: segurar funciona sem abrir o menu antes.
+- [x] "Apply at start-up" desligado, bateria fora: segurar não chama o NOVA, e o botão é só da câmera.
+- [x] Ponha o botão em Off: o Fn volta a ser só da câmera. Depois, deixe tudo como prefere.
+- [x] Fn de toque: na câmera, deixe as abas Fn de toque visíveis. Em NOVA Fn B escolha "Touch Fn5" e "Recipe picker". Toque no ícone Fn5 na tela: a lista abre e fica? Anote também como o ícone aparece: ____
+- [x] Se o de toque funcionar, ponha em Off: o Fn5 volta à função original.
+
+### majorton23.28: Night mode pelo botão Fn
+
+Relato do testador (30/12/2026, .27): todos os itens do Fn aprovados, menos o Night mode, que não mudava nada. O atalho só funcionava depois de a opção ter sido ligada uma vez pelo menu.
+
+- [ ] NOVA Fn A em Fn4 com "Night mode". Feche o menu e **segure** Fn4: a tela fica vermelha e aparece o aviso "Night mode: monitor + LVF".
+- [ ] Segure de novo: a cor volta ao normal, com o aviso "Night mode off".
+- [ ] Ligue pelo Fn e abra Interface > Night mode: "Monitor in red" e "LVF in red" estão ligados. Desligue os dois ali: a cor volta ao normal.
+- [ ] Só pelo menu, sem o Fn: ligue "Monitor in red". A tela fica vermelha? Se não ficar, o problema é a opção, e não o atalho. Resultado: ____
+- [ ] Com o Night mode ligado, olhe pelo visor (LVF): também fica vermelho. Ao afastar o olho, a tela continua vermelha.
+- [ ] Tire uma foto com ele ligado e veja no computador: a foto sai com as cores normais. Só a tela fica vermelha.
+- [ ] Desligue, espere 10 segundos com o menu fechado, tire a bateria e ligue: a tela está com as cores normais.
+
+### Snap focus (veio do projeto original, ainda sem teste nesta câmera)
+
+- [ ] **Calibrar 2 m.** Em MF, com o objeto em foco, use "Calibrate current slot". Aparece "Saved 2.0m = " e um número, e o quadro 2.0m do painel ao lado mostra esse número. Número: ____
+- [ ] **Calibrar 5 m.** Repita com outro objeto, a 5 metros, e "Snap distance" em 5.0m. O número é diferente do de 2 m. Número: ____
+- [ ] Volte a câmera para AFS. NOVA Fn A em Fn4 com "Snap focus toggle" e "Snap distance" em 2.0m. Segure Fn4: aparece "Snap ON: 2.0m", a câmera passa para MF e o foco vai para 2 metros.
+- [ ] Fotografe o objeto a 2 metros sem focar: ele sai nítido.
+- [ ] Segure Fn4 de novo: aparece "Snap OFF" e a câmera volta para AFS, focando como sempre.
+- [ ] Troque a função para "Snap focus next". Segure: o Snap liga. Segure mais vezes: a distância avança (2 m, 3 m, 5 m, INF, 1 m, 1.5 m). As não calibradas mostram "(uncal)" e o foco não se move. É o esperado.
+- [ ] Em 5.0m, o foco vai para o objeto a 5 metros.
+- [ ] **Desfazer tudo:** em Exposure & Focus > Snap focus, desligue "Snap focus". A câmera volta ao AFS. "Clear lens calibration" apaga as calibrações da lente que está na câmera.
 
 ## Pendências para o final
 
