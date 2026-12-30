@@ -13,9 +13,12 @@ void *memset(void *d, int c, unsigned n) { return p_memset(d, c, n); }
 void *memcpy(void *d, const void *s, unsigned n) { u8 *a = d; const u8 *b = s; while (n--) *a++ = *b++; return d; }
 void p_code_patch(u32 addr, const u8 *b, u32 n) { for (u32 i = 0; i < n; i++) ((volatile u8 *)addr)[i] = b[i]; }
 u32 p_call(u32 f, u32 a, u32 b, u32 c, u32 d) { (void)f; (void)a; (void)b; (void)c; (void)d; return 0; }
+#ifndef OVERLAY                /* test/overlay brings the real ones */
 int p_recording(void) { return 0; }
 int feat_guide_lines(int x0, int y0, int x1, int y1, int *a, int *b) { (void)x0; (void)y0; (void)x1; (void)y1; (void)a; (void)b; return 0; }
 u32 feat_guide_colour(void) { return 0; }
+int batt_mode; int batt_tag(char *b) { (void)b; return 0; } void feat_draw_batt(int w, int h, const char *b, int pct) { (void)w; (void)h; (void)b; (void)pct; }
+#endif
 /* the chip as one flat colour: green = ready, blue = progress, grey = a note or the look */
 static u32 *tp; static int tw, th;
 void g_target(u32 *px, int x, int y, int w, int h, int s) { (void)x; (void)y; (void)s; tp = px; tw = w; th = h; }

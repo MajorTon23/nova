@@ -31,6 +31,7 @@
 - NOVA functions on Fn1 to Fn4 by holding the button: a short press keeps the camera's own function. [Checklist](TESTING-majorton23.md)
 - Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
 - Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv *(camera test pending)*. [Checklist](TESTING-majorton23.md)
+- Battery level in % on the live view, an estimate, off by default, by mockery903 *(camera test pending)*. [Checklist](TESTING-majorton23.md)
 
 Everything above, except the items marked *(camera test pending)*, was tested on one Lumix GX85 with firmware 1.3.
 
@@ -413,6 +414,8 @@ the original author.
   - **DylanEhv** ([DylanEhv/nova](https://github.com/DylanEhv/nova), branch `fix/s9-subpage-switches`, commit `2305eea`,
     [frxncyyy/nova PR #67](https://github.com/frxncyyy/nova/pull/67)): switches and choices on the sub-pages of the
     camera-style menu.
+  - **mockery903** ([mockery903/nova](https://github.com/mockery903/nova), NOVA G80 `1.0.20-g80-beta`, commit `4192fb0`;
+    the G80 port as a whole is [frxncyyy/nova PR #41](https://github.com/frxncyyy/nova/pull/41)), adapted: estimated battery %.
   - **FuchaZ** ([gx9-nova-lab](https://github.com/FuchaZ/gx9-nova-lab), NOVA for the GX9): the idea of going past the card LUT limit. Idea only, no
     code: that project is AGPL-3.0.
   - **MajorTon23** ([fork](https://github.com/MajorTon23/nova)): film strength line `3e1d172`, neutral Monochrome looks

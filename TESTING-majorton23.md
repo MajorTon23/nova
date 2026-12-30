@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .28, exceto o Snap focus, que não foi testado. O .29 e o .30 estão pendentes. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -369,6 +369,21 @@ No menu estilo câmera, SET em um item de liga/desliga ou de escolha dentro de u
 - [ ] Deixe "Monitor in red" em ON, feche o menu, espere 10 segundos, desligue e ligue. A linha continua em ON. A tela só volta vermelha sozinha se "Apply at start-up" estiver ligado: é o comportamento de antes.
 - [ ] Desligue "Monitor in red" e "LVF in red" ali mesmo: a cor volta ao normal.
 - [ ] Volte "Display" e "Menu style" para o que você usa.
+
+### majorton23.30: bateria em % (de mockery903, NOVA G80, commit 4192fb0)
+
+Estimativa pela tensão da bateria, só leitura. Endereço confirmado no firmware 1.2 e 1.3: a tarefa da bateria grava a tensão em `0x40a00` (1.3: `0x2a34d8` e `0x2a359c`). Faixas das barras da GX85, na tabela `0x5250e`: 7,56 / 7,12 / 6,66 V (na G80 são 7,50 / 7,07 / 6,56 V).
+
+- [ ] Depois de instalar, sem mexer em nada: nenhuma cápsula de bateria aparece (vem em Off).
+- [ ] Interface > **Battery % (estimate)** em "Always". Feche o menu: aparece "BATT" com a %, à direita em foto e embaixo em vídeo.
+- [ ] Compare com as barras da câmera. 3 barras: 65% ou mais. 2 barras: de 35% a 65%. 1 barra: de 0% a 35%. Anote o que viu: 3 barras ____, 2 barras ____, 1 barra ____
+- [ ] Olhe pelo visor: a cápsula aparece à direita, sem cobrir ícones. Volte ao monitor: ela volta ao lugar de antes.
+- [ ] Grave 1 minuto. O número pode cair um pouco e voltar depois. Não deve ficar pulando. Antes ____, durante ____, depois ____
+- [ ] Mude para "When low". Com mais de 40% ela some. Em 30% ou menos ela aparece.
+- [ ] Se tiver um adaptador de tomada para a câmera: com ele ligado, a cápsula some. Se mostrar 100%, anote.
+- [ ] Desligue, tire a bateria por 10 segundos e ligue: a opção continua como você deixou.
+- [ ] Ponha em Off: a cápsula some.
+- [ ] A cápsula do filme e as guias de enquadramento continuam como antes.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

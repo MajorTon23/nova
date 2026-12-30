@@ -144,6 +144,7 @@ static void hud_preview(void)
     char t[FEAT_CHIP_TEXT]; int k = feat_chip_text(t);
     int bx = ((k & 0xff) == 5 || (k & 0xff) == 6) ? 272 : 208, by = bx == 272 ? 50 : 122;   /* b19: start-up chip at top centre */
     if (k) { g_target(spr, 0, 0, 176, 24, 176); feat_draw_chip(176, 24, t, k); blit(bx, by, 176, 24); }   /* the camera's chip slot: 176 x 24 */
+    { char bt[8]; int on = batt_tag(bt); if (on) { int x = p_recording() ? 208 : 608, y = p_recording() ? 404 : 224; g_target(spr, 0, 0, 88, 20, 88); feat_draw_batt(88, 20, bt, on - 1); blit(x, y, 88, 20); } }   /* battery tag */
     int a, b, kind = feat_guide_lines(40, 0, 680, 480, &a, &b); u32 c = feat_guide_colour();
     if (kind == 1) { hline(40, 680, a, 2, c); hline(40, 680, b, 2, c); }
     if (kind == 2) for (int y = 0; y < SCR_H; y++) { bb[y * SCR_W + a] = bb[y * SCR_W + a + 1] = c; bb[y * SCR_W + b] = bb[y * SCR_W + b + 1] = c; }
@@ -197,6 +198,7 @@ int main(int argc, char **argv)
         if (t[0] == 'r' && t[1]) { nm_mock_recording = atoi(t + 1); continue; }
         if (t[0] == 'G') { int a, b2, c; if (sscanf(t + 1, "%d,%d,%d", &a, &b2, &c) == 3) nm_mock_set_state(a, b2, c); continue; }
         if (t[0] == 'W') { feat_save(); continue; }
+        if (t[0] == 'J') { int v = 0, m = 0; sscanf(t + 1, "%d,%d", &v, &m); batt_mode = m; p_poke16(0x40a00, (u16)v); continue; }   /* J<10 mV>,<mode>: battery voltage and tag mode */
         if (t[0] == 'Q') { for (int i = 0; i < 120 && (i < 2 || menu_animating()); i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == '%') { int n = atoi(t + 1); clock_t c0 = clock(); for (int i = 0; i < n; i++) { menu_tick(now_ms); frame(); } double ms = (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC / n; printf("bench %s: %.3f ms/frame\n", t + 1, ms); continue; }
         if (t[0] == 'd') { int x0, y0, x1, y1, ms = 250; if (sscanf(t + 1, "%d,%d,%d,%d,%d", &x0, &y0, &x1, &y1, &ms) < 4) continue; int n = ms / 16 + 1;

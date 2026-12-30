@@ -94,5 +94,8 @@ int main(int argc, char **argv)
     { extern u32 sim_rtc; wipe(); boot(); ck(!strcmp(feat_cfg_state(), "Up to date"), "no file: no time"); cfg.guides = 2; run(12, 0); ck(!strcmp(feat_cfg_state(), "Saved  2026-12-28 09:41"), feat_cfg_state()); sim_rtc += 1u << 11; w = writes; run(60, 0); ck(w == writes, "the clock alone does not cause a save");
       boot(); ck(cfg_load_result > 0 && !strcmp(feat_cfg_state(), "Up to date  2026-12-28 09:41"), feat_cfg_state()); sim_rtc = 0; cfg.guides = 3; run(12, 0); ck(!strcmp(feat_cfg_state(), "Saved"), "clock not set: no time"); boot(); ck(cfg.guides == 3 && !strcmp(feat_cfg_state(), "Up to date"), "older record: no time");
       memset(mf(SAV, 0)->d + 6140, 0xff, 4); memset(mf(SAV, 0)->d + 12284, 0xff, 4); boot(); ck(cfg.guides == 3 && !strcmp(feat_cfg_state(), "Up to date"), "nonsense in the time does no harm"); }
+    /* battery tag: off by default and in files from before it, kept once set, a bad value is Off */
+    wipe(); boot(); ck(batt_mode == 0, "battery tag: off by default"); batt_mode = 2; run(12, 0); boot(); ck(batt_mode == 2, "battery tag: kept"); batt_mode = 0; run(12, 0); boot(); ck(batt_mode == 0, "battery tag: off again is kept");
+    wipe(); batt_mode = 1; put("a:\\NOVA.CFG", "# NOVA settings\nhud=1\nend\n"); boot(); ck(batt_mode == 0, "battery tag: an older file has no such line"); wipe(); put("a:\\NOVA.CFG", "# NOVA settings\nbatt_tag=7\nend\n"); boot(); ck(batt_mode == 0, "battery tag: out of range is Off");
     printf("test_sav: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

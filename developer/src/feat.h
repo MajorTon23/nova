@@ -51,6 +51,7 @@ void feat_tick(u32 now_ms, int menu_open);         /* periodic work */
 #define FEAT_CHIP_TEXT 80          /* size of the buffer handed to feat_chip_text */
 int  feat_chip_text(char *b);         /* 0 = nothing to show, 1 look status, 2 start-up message, 3 note */
 void feat_draw_chip(int w, int h, const char *text, int kind);
+int  batt_tag(char *b); void feat_draw_batt(int w, int h, const char *text, int pct); extern int batt_mode;   /* battery tag */
 u32  feat_guide_colour(void); int feat_guide_lines(int x0, int y0, int x1, int y1, int *a, int *b);
 void feat_note(const char *msg, u32 ms);      /* a message while the menu is closed (shown in the chip) */
 int  feat_lut_table(int idx, u8 *dst);        /* 9x9x9 table of LUT idx (pack, built-in, .GX3, .cube); 1 = ok */

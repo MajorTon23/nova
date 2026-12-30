@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.29"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.30"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};
@@ -412,6 +412,7 @@ static void open_nova_changed(const item *it)
     if (cfg.open_lut == k) { cfg.open_lut = 0; menu_toast("Open LUT with: now Off", 1800); }
 }
 static const char *const SPLASH[] = {"Off", "LED", "Screen", "LED + Screen"};   /* phase 3: cfg.splash */
+static const char *const BATTM[] = {"Off", "Always", "When low"};
 static const char *const MSTYLE[] = {"NOVA", "Lumix S9"};               /* S9: */
 static void s9_style_changed(const item *it) { (void)it; menu_close(); menu_open(); }   /* S9: reopen in the chosen style */
 static const char *const ONOFF2[] = {"OFF", "ON"};                      /* S9: */
@@ -433,6 +434,7 @@ static const item it_disp[] = {
  {"Open Film with", IT_CHOICE, 0, IC_CAMERA_ROLL, &cfg.open_film, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to the film shelf. A short press keeps its normal camera function. Each key can open one thing only", 0},
  {"Open LUT with", IT_CHOICE, 0, IC_PALETTE, &cfg.open_lut, COMBO_OFF, N(COMBO_OFF), 0,0,0,0, 0, 0, "Hold the key to go straight to Live LUT. A short press keeps its normal camera function. Each key can open one thing only", 0},
  {"Status chip in live view", IT_TOGGLE, 0, IC_VISIBILITY, &cfg.hud, 0,0, 0,0,0,0, 0, 0, "Shows the active look while shooting", 0},
+ {"Battery % (estimate)", IT_CHOICE, FL_NEW, IC_BATTERY_FULL, &batt_mode, BATTM, N(BATTM), 0,0,0,0, 0, 0, "An estimate from the battery voltage: it dips while recording. When low: at 30 % or less", 0},
  {"Start-up indicator", IT_CHOICE, 0, IC_AUTO_AWESOME, &cfg.splash, SPLASH, N(SPLASH), 0,0,0,0, 0, 0, "Shows that NOVA is starting and when it is ready, then disappears by itself: a chip on the screen and / or the camera's lamp", 0},
  {"Touch control", IT_TOGGLE, 0, IC_TOUCH_APP, &menu_touch_on, 0,0, 0,0,0,0, 0, 0, "On by default: tap any row, drag to scroll, swipe from the left edge to go back. Off: NOVA's menus ignore taps (the panel still never reaches the camera while a menu is open)", 0},
  G9P_DISP_ITEMS,   /* G9P */

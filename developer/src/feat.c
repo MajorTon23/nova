@@ -1312,6 +1312,44 @@ void feat_draw_chip(int w, int h, const char *b, int kind)
     g_textb_fit(&F_SMALL, tx, y + 18, b, T.text, 0, w - tx - 8);   /* cut with an ellipsis */
     g_noclip();
 }
+/* ---------- battery tag: an estimated battery %, in its own pill (ovl.c) ----------
+ * Ported from mockery903/nova@4192fb0 (NOVA G80), adapted. Read only. The battery task copies the battery voltage (10 mV) to
+ * U 0x40a00 (v1.3 0x2a34d8 / 0x2a359c, v1.2 0x2a342c / 0x2a34f0: strh.w r0,[r1,#0xa00], r1 = 0x40000) and compares it, plus
+ * the cold correction 0x40a28 (0..25), with the table 0x5250e: 7.56 V = 3 bars, 7.12 V = 2, 6.66 V = 1 on this body (the
+ * G80's are 7.50 / 7.07 / 6.56 V). The % is NOVA's own scale over those points, 8.10 V = 100 %: an estimate.
+ * batt_mode: 0 off, 1 always, 2 only when low (on at 30 %, off again at 40 %). */
+int batt_mode;
+static int batt_pct(int v)                                  /* 10 mV, cold correction included */
+{
+    if (v <= 666) return 0; if (v < 712) return (v - 666) * 33 / 46; if (v < 756) return 33 + (v - 712) * 34 / 44;
+    return v < 810 ? 67 + (v - 756) * 33 / 54 : 100;
+}
+int batt_tag(char *b)                                       /* every HUD tick: 0 = nothing to show, else the % shown + 1 */
+{
+    static u32 t0; static int avg = -1, shown = -1, low;
+    b[0] = 0; if (!batt_mode) { avg = shown = -1; low = 0; return 0; }
+    u32 t = p_ticks();
+    if (avg < 0 || t - t0 >= 500u) {
+        int v = p_peek16(0x00040a00u), c = p_peek16(0x00040a28u);
+        if (avg >= 0 && t - t0 > 10000u) avg = -1;          /* not read for a while (NOVA's menu, warm restart): start afresh */
+        t0 = t;
+        if (v < 500 || v > 900 || p_battery_bars() < 0) { avg = shown = -1; low = 0; return 0; }   /* no battery reading, or the camera shows no battery itself (mains) */
+        v = (v + (c > 25 ? 0 : c)) * 16;                    /* fixed point x16 */
+        avg = avg < 0 ? v : avg + (v - avg) / 8;            /* about 4 s: the voltage sags while recording */
+        int p = batt_pct(avg / 16);
+        if (shown < 0 || p >= shown + 4 || p <= shown - 4) shown = (p + 2) / 5 * 5;   /* steps of 5, and no flicker between two of them */
+        low = shown <= 30 ? 1 : shown >= 40 ? 0 : low;
+    }
+    if (shown < 0 || (batt_mode == 2 && !low)) return 0;
+    b += fmt_int(b, shown); *b++ = '%'; *b = 0; return shown + 1;
+}
+void feat_draw_batt(int w, int h, const char *b, int pct)   /* same look as the film chip, smaller */
+{
+    g_clear(0); g_clip(0, 0, w, h);
+    int tw = 19 + g_text_w(&F_XS, "BATT") + 5 + g_text_w(&F_XS, b) + 9; if (tw > w) tw = w;
+    g_rrect(0, 0, tw, 20, 10, RGBA(16,16,19,215)); g_rrect(7, 6, 8, 8, 4, pct <= 10 ? RGB(235,40,40) : pct <= 30 ? T.warn : T.ok);
+    int x = 19 + g_text(&F_XS, 19, 2, "BATT", T.dim) + 5; g_text(&F_XS, x, 2, b, T.text); g_noclip();
+}
 /* frame guides: aspect ratio as w:h (index cfg.guides) */
 static const u32 GUIDE_COL[] = { RGB(255,255,255), RGB(255,196,0), RGB(255,60,60), RGB(60,220,120), RGB(60,200,255) };
 static const struct { int w, h; } GUIDE[] = { {0,0}, {2390,1000}, {2000,1000}, {1850,1000}, {16,9}, {4,3}, {1,1}, {4,5}, {9,16} };
@@ -1389,7 +1427,8 @@ static void rb_get(const char *r)                           /* all numbers there
     X(cm_l4, cm_l[4], -50, 50, 0) X(cm_l5, cm_l[5], -50, 50, 0) X(cm_l6, cm_l[6], -50, 50, 0) X(cm_l7, cm_l[7], -50, 50, 0) \
     X(still_border, still_border, 0, 6, 0) X(still_date, still_date, 0, 3, 0) X(still_date_style, still_date_style, 0, 2, 0) \
     X(still_glow, still_glow, 0, 3, 0) X(still_glow_str, still_glow_str, 0, 2, 1) \
-    X(lut_opacity, ui_lut_strength, 0, 100, 100) X(jpg_meta, jpg_meta, 0, 1, 0) X(pb_hq, pb_hq, 0, 1, 0) X(shutsnd, shutsnd_on, 0, 1, 0) X(shutsnd_mech, shutsnd_mech, 0, 3, 1)
+    X(lut_opacity, ui_lut_strength, 0, 100, 100) X(jpg_meta, jpg_meta, 0, 1, 0) X(pb_hq, pb_hq, 0, 1, 0) X(shutsnd, shutsnd_on, 0, 1, 0) X(shutsnd_mech, shutsnd_mech, 0, 3, 1) \
+    X(batt_tag, batt_mode, 0, 2, 0)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {

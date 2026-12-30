@@ -40,7 +40,7 @@ typedef void (*hud_draw_fn)(hud_elem *e, u32 *px, int w, int h, void *user);
 
 /* where an element wants to live; hud_layout() turns this into a rect for the active display style */
 enum hud_slot { HUD_SLOT_FIXED = 0,       /* x, y given by the caller (hud_place); the guard still protects natives */
-                HUD_SLOT_AUDIO,           /* stereo audio meter (horizontal 320x24 in movie mode, else vertical 32x72) */
+                HUD_SLOT_AUDIO,           /* the former audio meter's place: battery tag (88x20) */
                 HUD_SLOT_CHIP,            /* NOVA info chip (<= 176x32) */
                 HUD_SLOT_SCOPE,           /* 256x100 histogram / waveform */
                 HUD_SLOT_FRAME_T, HUD_SLOT_FRAME_B, HUD_SLOT_FRAME_L, HUD_SLOT_FRAME_R,   /* recording frame strips in the 0..7 px margin */
