@@ -97,6 +97,7 @@ void hud_remove(void);                    /* erase our pixels (both buffers), re
 #define HUD_SIG_MASK  0x03030303u
 #define HUD_SIG       0x01020102u
 int  hud_native_px(int x, int y, int w, int h);          /* pixels of the camera in this rect of the shown buffer */
+int  hud_native_rows(int x, int y, int h);   /* a vertical line of the camera in the 8 px at x: its rows */
 int  hud_touch_at(int x, int y, int w, int h);           /* a touch area of the camera overlaps this rect (monitor) */
 int  hud_showing(const hud_elem *e);        /* 1 = e's pixels are in the displayed buffer now */
 int  hud_installed(void);

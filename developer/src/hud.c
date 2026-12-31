@@ -204,6 +204,18 @@ int hud_native_px(int x, int y, int w, int h)
     }
     return n;
 }
+/* rows of the 8 px wide strip at x that hold a pixel of the camera (NOVA's own lines and darkening there do not count) */
+int hud_native_rows(int x, int y, int h)
+{
+    u32 fb = osd_front(), c[4] = {0, 0, 0, 0}; int n = 0, k = 0; if (!installed || !fb) return 0;
+    for (int i = 0; i < n_elem && k < 4; i++) { hud_elem *o = &E[i];
+        if (o->solid && o->want && o->x < x + 8 && x < o->x + o->w && o->y < y + h && y < o->y + o->h && o->solid != c[0] && o->solid != c[1] && o->solid != c[2]) c[k++] = o->solid; }
+    for (int r = 0; r < h; r++) {
+        u32 *p = (u32 *)(fb + (u32)(y + r) * OSD_STRIDE + (u32)x * 4); DC_CLEAN_INV(p, 32);
+        for (int i = 0; i < 8; i++) { u32 v = p[i]; if (v && v != c[0] && v != c[1] && v != c[2] && v != c[3] && (v & HUD_SIG_MASK) != HUD_SIG) { n++; break; } }
+    }
+    return n;
+}
 static int any_shown(int b)
 {
     for (int i = 0; i < n_elem; i++) if (E[i].want || E[i].bw[b] || E[i].bw[b ^ 1]) return 1;

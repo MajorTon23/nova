@@ -29,8 +29,8 @@ CHIP = 0x81828182; TAGS = ((8, 64), (16, 96)); LINE = 0xfffffffe
 def tag(c, b=None): return box(c.px(b), batt)
 def at(x, y): return (x, y, x + 88, y + 20, 88 * 20)
 HOME, SIDE = at(624, 126), at(8, 92); BAT = ((624, 126), (1124, 126))
-def tags_ok(c, evf, bufs=(0, 1), chip=1, side=0):                           # both tags whole at their place, except exactly the camera's pixels, which are whole too
-    x0, y0 = TAGS[evf]; bx, by = (x0, y0 + 28) if side else BAT[evf]
+def tags_ok(c, evf, bufs=(0, 1), chip=1, side=0, low=0, inn=0):                           # both tags whole at their place, except exactly the camera's pixels, which are whole too
+    x0, y0 = TAGS[evf]; x0 += inn * (152 if evf else 40); y0 += low * (42 if evf else 28); bx, by = (x0, y0 + 28) if side == 1 else (x0 + 180, y0 + 2) if side else (BAT[evf][0] - (0 if evf else 40 * inn), 126)
     for b in bufs:
         p = c.px(b); nat = {r * W + q for x, y, a, d in c.native for r in range(y, y + d) for q in range(x, x + a)}
         if any(p[i] != ICON for i in nat): return False
@@ -137,7 +137,39 @@ def panel():
     c.w32(SYM['batt_mode'], 0); c.w32(SYM['test_note'], 0); c.call('test_cfg', 0, 0, 0, 0); c.go(3, 0); c.go(); check('switched off: nothing left', all(not any(v and v != ICON for v in c.px(b)) for b in (0, 1)))
 def panel_evf():
     c = Cam(batt=1, evf=1); c.w32(SYM['test_note'], 1); c.native = [(1126, 8, 84, 50), (1226, 66, 36, 58), (1140, 66, 56, 40)]; touch(c, 2, 0x1040, (650, 4, 70, 88)); c.go(20); a = tags_ok(c, 1); c.out(0); c.go(); b = tags_ok(c, 0, side=1); c.out(1); c.go(21); check('viewfinder: under its battery icon, a touch panel of the monitor does not matter there', a and b and tags_ok(c, 1))
-CASES = 'panel panel_evf grid_1 grid_2 grid_3 battery mains viewfinder level level_evf hidden dark_1 dark_2 frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
+# the camera's large mode button (Creative Video, before recording) and the edges of a 4:3 picture (open gate)
+def button(k): s = lambda *b: tuple(v * k // 2 for v in b); return [s(8, 8, 86, 2), s(8, 87, 86, 2), s(8, 8, 2, 80), s(92, 8, 2, 80), s(17, 25, 68, 50)]
+def edges(k): return [(39 * k // 2 if k == 2 else 159, 0, 2, 240 * k), (680 if k == 2 else 1120, 0, 2, 240 * k)]
+def mode(evf=0):
+    k = 3 if evf else 2; n = 'viewfinder' if evf else 'monitor'; col = [(8 * k // 2, 116 * k // 2, 64 * k // 2, 108 * k // 2)]
+    for clear in (0, 1):                                             # the button with a clear and with a filled background
+        b = button(k) + ([(8 * k // 2, 8 * k // 2, 86 * k // 2, 81 * k // 2)] if clear else [])
+        c = Cam(batt=1, evf=evf, movie=1); c.w32(SYM['test_note'], 1); c.go(); a = tags_ok(c, evf); c.native = b; c.go(20); q = tags_ok(c, evf, low=1)
+        c.native = b + edges(k); c.go(20); r = tags_ok(c, evf, low=1, inn=1); c.native = edges(k); c.go(20); s = tags_ok(c, evf, inn=1); c.native = []; c.go(20)
+        check('%s, mode button %s: chip below it; 4:3 edges: both tags inside; gone: back %s' % (n, 'filled' if clear else 'clear', (a, q, r, s)), a and q and r and s and tags_ok(c, evf))
+    c.native = button(k) + edges(k); c.go(20); c.rec(1); c.go(3); c.native = edges(k); c.go(30); a = tags_ok(c, evf, low=1, inn=1); c.rec(0); c.go(20); check(n + ', recording starts, the button goes: the tags stay until it ends', a and tags_ok(c, evf, inn=1))
+    c.w32(SYM['batt_mode'], 0); c.w32(SYM['test_note'], 0); c.go(3, 0); c.go(); check(n + ', switched off: nothing left', box(c.px(), lambda v: v != ICON) is None)
+def mode_evf(): mode(1)
+def mode_side():
+    c = Cam(batt=1, movie=1); c.w32(SYM['test_note'], 1); b = button(2); touch(c, 2, 0x1040, (650, 4, 70, 88)); c.native = b; c.go(20); a = tags_ok(c, 0, side=1, low=1); c.native = b + edges(2); c.go(20); q = tags_ok(c, 0, side=1, low=1, inn=1)
+    c.native = b + [(8, 120, 64, 100)]; c.go(20); r = tags_ok(c, 0, side=2, low=1); c.native = b; c.go(20); check('touch panel open: battery below the chip, beside it when the left icon column is there %s' % ((a, q, r),), a and q and r and tags_ok(c, 0, side=1, low=1))
+def mode_dark():
+    r = []
+    for g in (0, 5, 7, 8):                                           # NOVA's own darkening reaches the edge of the picture: not a line of the camera
+        for e in (0, 1):
+            c = Cam(guides=g, dim=2, safe=1, batt=1, movie=1); c.w32(SYM['test_note'], 1); c.native = button(2) + (edges(2) if e else []); c.go(24); r.append(tags_ok(c, 0, low=1, inn=e))
+    check('4:3 picture with guides and darkening, without and with edges: %s' % r, all(r))
+def mode_own():                                                      # every guide and safe area of NOVA in every picture format: none of them is taken for the camera's
+    bad = []
+    for asp in (0x100, 0x200, 0x300, 0x400):
+        for g, s in ((0, 1), (0, 2), (1, 1), (4, 2), (8, 1)):
+            for evf in (0, 1):
+                c = Cam(guides=g, dim=3, safe=s, frame=1, batt=1, evf=evf, aspect=asp); c.w32(SYM['test_note'], 1); c.go(16)
+                if not tags_ok(c, evf): bad.append((hex(asp), g, s, evf))
+    check('guides, darkening and safe area in all picture formats: the tags stay at their usual place %s' % bad, not bad)
+def mode_switch():
+    c = Cam(batt=1, movie=1); c.w32(SYM['test_note'], 1); c.native = button(2) + edges(2); c.go(20); c.native = []; c.out(1); c.go(20); a = tags_ok(c, 1); c.out(0); c.native = button(2); c.go(20); check('monitor, viewfinder, monitor: right places, nothing left behind', a and tags_ok(c, 0, low=1))
+CASES = 'mode mode_evf mode_side mode_dark mode_switch mode_own panel panel_evf grid_1 grid_2 grid_3 battery mains viewfinder level level_evf hidden dark_1 dark_2 frame frame_evf frame_switch frame_hidden all_1 all_2 all_3'
 if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(E.fails != 0)
     from concurrent.futures import ThreadPoolExecutor

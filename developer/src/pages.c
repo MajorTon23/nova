@@ -12,7 +12,7 @@
 #define NOVA_VERSION "1.0.0-cn.20261221"
 #endif
 #ifndef NOVA_BUILD
-#define NOVA_BUILD "majorton23.38"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
+#define NOVA_BUILD "majorton23.39"        /* full version: NOVA_VERSION "+" NOVA_BUILD (two About rows: one row cuts it) */
 #endif
 static void look_changed(const item *it) { (void)it; feat_apply_look(); }
 static const char *const SNDMECH[] = {"Off", "Camera volume", "Low", "High"};

@@ -123,20 +123,25 @@ static void safe_update(void)
     }
     hud_unlock(irq);
 }
-/* film chip: always at the far left, between the camera's top icon row (to y 62) and its left icon column (from 116). The
+/* film chip: at the far left, between the camera's top icon row (to y 62) and its left icon column (from 116); one step
+ * lower while the camera shows its large mode button there (Creative Video before recording: x 8..94, y 8..89). While the
+ * camera draws the edges of a 4:3 picture (open gate: x 40 and 680, top to bottom) both tags stay inside them. The
  * battery tag has two fixed places: under the camera's battery icon, below the row (y 62..124) of the focus / recording dot,
  * Wi-Fi and stabiliser icons and above the touch tabs (from 162); and, while the camera's touch panel or its icons fill
- * that place, under the film chip. Both lie under the camera's icons and lines, so neither the Guide Line nor the level gauge
+ * that place, under the film chip (beside it when the left icon column is there). Both lie under the camera's icons and lines, so neither the Guide Line nor the level gauge
  * hides or moves them. Viewfinder: same spots of its 1280 x 720 (battery icon x 1126..1210). The start-up chip keeps its
  * place at the top, or one below the second icon row when icons are there (electronic shutter). */
 #define TAG_X(evf)  ((evf) ? 16 : 8)
 #define TAG_Y(evf)  ((evf) ? 96 : 64)
+#define TAG_LOW(evf) ((evf) ? 42 : 28)       /* below the large mode button */
+#define TAG_IN(evf) ((evf) ? 152 : 40)       /* inside the left edge of a 4:3 picture */
 #define BAT_X(evf)  ((evf) ? 1124 : 624)
+#define BAT_IN 40                            /* monitor only: the viewfinder's battery icon is outside the picture */
 #define BAT_Y 126
 static int in_tags(int x, int y, int w, int h)               /* a solid that crosses a tag's place must lie under it */
 {
-    static const short Z[6][4] = { { 8, 64, 176, 48 }, { 16, 96, 176, 48 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H },
-                                   { BAT_X(0), BAT_Y, BATT_W, BATT_H }, { BAT_X(1), BAT_Y, BATT_W, BATT_H } };
+    static const short Z[6][4] = { { 8, 64, 308, 76 }, { 16, 96, 420, 94 }, { CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H }, { CHIP_BOOT_X, CHIP_BOOT_LOW, CHIP_W, CHIP_H },
+                                   { BAT_X(0) - BAT_IN, BAT_Y, BATT_W + BAT_IN, BATT_H }, { BAT_X(1), BAT_Y, BATT_W, BATT_H } };
     for (int i = 0; i < 6; i++) if (x < Z[i][0] + Z[i][2] && Z[i][0] < x + w && y < Z[i][1] + Z[i][3] && Z[i][1] < y + h) return 1;
     return 0;
 }
@@ -147,13 +152,29 @@ static void put(hud_elem *e, int x, int y)
 }
 /* 1 = the battery tag's place under the battery icon is taken: a touch panel over the icon or the tag, or more pixels than
  * lines make (two crossing grid lines: 260). Leaves at once, comes back when it was free for 0.4 s: no jumping to and fro */
-static int batt_aside(int evf, u32 now)
+static int batt_aside(int evf, int x, u32 now)
 {
     static int side; static u32 t0;
     if (hud_hidden_reason()) { t0 = now; return side; }
-    int hit = (!evf && hud_touch_at(640, 8, 80, BAT_Y + BATT_H - 8)) || hud_native_px(BAT_X(evf), BAT_Y, BATT_W, BATT_H) > 500;
+    int hit = (!evf && hud_touch_at(640, 8, 80, BAT_Y + BATT_H - 8)) || hud_native_px(x, BAT_Y, BATT_W, BATT_H) > 500;
     if (hit == side) t0 = now; else if (hit || now - t0 >= 400) { side = hit; t0 = now; }
     return side;
+}
+/* what the camera shows at the tags' places. A change counts after 0.2 s (a level gauge or a focus frame passing by does
+ * not move them); while recording they stay where they are. */
+static int at_low, at_in, at_col;
+static void settle(int *s, u32 *t0, int hit, u32 now) { if (hit == *s) *t0 = now; else if (now - *t0 >= 200) { *s = hit; *t0 = now; } }
+static void places(int evf, u32 now)
+{
+    static u32 t_low, t_in, t_col, t_last; static int was = -1;
+    if (evf != was) { was = evf; at_low = at_in = at_col = 0; t_low = t_in = t_col = now; }
+    if (hud_hidden_reason() || p_recording()) { t_low = t_in = t_col = now; return; }
+    if (now - t_last < 60) return;
+    t_last = now;
+    int k = evf ? 3 : 2, y = 118 * k, h = 40 * k, need = 36 * k;
+    settle(&at_low, &t_low, hud_native_px(TAG_X(evf), TAG_Y(evf), 43 * k, 12 * k) > 175 * k * k, now);
+    settle(&at_in, &t_in, hud_native_rows(evf ? 156 : 36, y, h) >= need && hud_native_rows(evf ? 1116 : 676, y, h) >= need, now);
+    settle(&at_col, &t_col, at_low && hud_native_px(TAG_X(evf), TAG_Y(evf) + TAG_LOW(evf) + CHIP_H + 4, BATT_W, BATT_H) > 250, now);
 }
 static void batt_update(void)
 {
@@ -207,8 +228,10 @@ void ovl_tick(u32 now)
     if (!same) { for (int i = 0; i < 80; i++) { chip_txt[i] = t[i]; if (!t[i]) break; } chip_kind = k; hud_invalidate(e_chip); }
     { int evf = p_peek32(ACT_OUT) == 1, boot = (k & 0xff) == 5 || (k & 0xff) == 6; static int low;
       if (!boot) low = 0; else if (!low && !hud_hidden_reason() && hud_native_px(CHIP_BOOT_X, CHIP_BOOT_Y, CHIP_W, CHIP_H) > 120) low = 1;   /* an icon, not a grid line */
-      if (boot) put(e_chip, CHIP_BOOT_X, low ? CHIP_BOOT_LOW : CHIP_BOOT_Y); else put(e_chip, TAG_X(evf), TAG_Y(evf));
-      if (batt_mode) { if (batt_aside(evf, now)) put(e_batt, TAG_X(evf), TAG_Y(evf) + CHIP_H + 4); else put(e_batt, BAT_X(evf), BAT_Y); } }
+      if (boot) put(e_chip, CHIP_BOOT_X, low ? CHIP_BOOT_LOW : CHIP_BOOT_Y); else if (k || batt_mode) places(evf, now);
+      int x = TAG_X(evf) + (at_in ? TAG_IN(evf) : 0), y = TAG_Y(evf) + (at_low ? TAG_LOW(evf) : 0), bx = BAT_X(evf) - (at_in && !evf ? BAT_IN : 0);
+      if (!boot) put(e_chip, x, y);
+      if (batt_mode) { if (!batt_aside(evf, bx, now)) put(e_batt, bx, BAT_Y); else if (at_col) put(e_batt, x + CHIP_W + 4, y + 2); else put(e_batt, x, y + CHIP_H + 4); } }
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
     if (e_batt) batt_update();
     /* recording frame */

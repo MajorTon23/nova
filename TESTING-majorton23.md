@@ -457,6 +457,20 @@ As linhas das colunas passavam por dentro dos botões de baixo, e o contorno da 
 - [x] Com o cursor nas categorias, a lista tem uma moldura cinza-escura, e o item marcado aparece todo em amarelo, com o valor.
 - [x] Em Interface, desligue "S9 menu guide line": os botões de baixo somem, fica só o de voltar, e as linhas vão até o fim da tela. Ligue de novo.
 
+### majorton23.39: cápsulas no vídeo manual e no open gate
+
+Relato de atescapevelocity no commit 929bb57: no vídeo manual, antes de gravar, o botão grande de modo cobria a cápsula do filme; no open gate, a linha do quadro 4:3 cortava a da bateria. A cápsula do filme agora desce para baixo do botão, e as duas ficam para dentro da linha. Nos outros modos, nada muda.
+
+- [ ] Disco no vídeo manual (câmera com P, A, S ou M), filme escolhido, bateria em "Always", menu fechado: a cápsula do filme aparece inteira, logo abaixo do botão grande de modo.
+- [ ] Abra o painel de toque da direita: a bateria passa para baixo da cápsula do filme. Se a câmera mostrar ícones ali, ela fica ao lado. Feche o painel: volta para baixo do ícone de bateria.
+- [ ] Grave 10 segundos: as cápsulas não mudam de lugar ao começar. Ao parar, tudo inteiro, sem rastro.
+- [ ] Open gate 4:3 ligado: as duas linhas verticais não passam por cima do filme nem da bateria. Com o painel de toque aberto também.
+- [ ] Desligue o open gate: as cápsulas voltam para a posição de sempre.
+- [ ] Volte para foto (P, A, S, M), em 4:3, 3:2 e 16:9: filme logo abaixo do modo e bateria abaixo do ícone de bateria, como na .38.
+- [ ] Em foto e no vídeo manual, com grade, "Frame guide" e "Safe area" ligados: as cápsulas não mudam de lugar sozinhas.
+- [ ] Repita o vídeo manual e o open gate olhando pelo visor.
+- [ ] Desligue a bateria em % e tire o filme: não sobra nada na tela.
+
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
 O testador não tem como calibrar a lente e não vai usar por enquanto. O recurso move o motor de foco e vem desligado.
