@@ -30,9 +30,17 @@ off('Sleep Mode', lambda: w32(MODE, 0), 2, 0); on('Sleep Mode', lambda: w32(MODE
 E.open_menu(); ck('the menu opens again', E.nova_open() == 1)
 off('switch, menu open', lambda: sw(0), 1, 0)
 # power switch: tasks gone, memory kept, the loader reads the payload again
-for t in E.tasks: w32(0x01d004b4 + (t['id'] - 1) * 0x144, 0)
-E.tasks.clear(); E.mu.mem_write(E.LOADADDR, E.BIN); E.mu.mem_write(E.data_lma('disp_release_wait_ms'), b'\0' * 4); sw(1)
-call(E.BASE, 0); E.wait_ready(); secs(6)
+def restart():
+    for t in E.tasks: w32(0x01d004b4 + (t['id'] - 1) * 0x144, 0)
+    E.tasks.clear(); E.mu.mem_write(E.LOADADDR, E.BIN); E.mu.mem_write(E.data_lma('disp_release_wait_ms'), b'\0' * 4); sw(1)
+    call(E.BASE, 0); E.wait_ready()
+RUN = 'a:\\NOVA.RUN'; st = []
+restart(); secs(6)
 ck('restart with the memory kept: NOVA up, NOVA.RUN %r' % files['a:\\NOVA.RUN'][-14:], E.boot_stage() >= 4 and files['a:\\NOVA.RUN'].endswith(b' off=1 busy=0\n'))
 ck('and writes', wr() == 16)
+for i in range(4): sw(0); secs(0.3); restart(); secs(0.5); st.append((E.boot_stage(), files[RUN][:14]))
+ck('four starts cut by the switch after half a second: NOVA up every time %r' % st, all(s == 4 and f == b'starting\n' for s, f in st))
+st = []
+for i in range(2): restart(); secs(0.5); st.append(E.boot_stage())          # gone without the switch: a crash
+ck('two starts lost without the switch: the second is skipped %r' % st, st == [4, 8])
 print('emu_pwroff: %d checks, %d failed' % tuple(n)); sys.exit(n[1] != 0)

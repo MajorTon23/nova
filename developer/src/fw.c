@@ -562,7 +562,8 @@ static void mailbox_service(void)
 #define UP_SETTLE_MAX_MS 5000              /* ... or this long after the bring-up without a composed frame */
 extern int nova_unhooked;
 #define OFF_TAG 0x4f460000u                /* journal header word rsv, kept in RAM while the camera is off: how the last run ended */
-static u32 nova_off_prev;                  /* PO_* | 0x10 a card write of NOVA had ended less than 300 ms before; 0 = not known (battery out) */
+#define OFF_CUT 0x20u                      /* majorton23.37: switched off before NOVA.RUN said "ready", NOVA's task being fine */
+static u32 nova_off_prev;                  /* PO_* | OFF_CUT | 0x10 a card write of NOVA had ended less than 300 ms before; 0 = not known (battery out) */
 static const char RUN_PATH[] = "a:\\NOVA.RUN";
 /* majorton23: one start cut short is most often a camera switched off again within a few seconds, not a crash, and it made the
  * next start go without NOVA. Now it takes two in a row. The first line is what the builds before this one read, too. */
@@ -571,7 +572,7 @@ static int boot_marker(void)               /* what NOVA.RUN says about the start
 {
     char b[24]; int n = p_file_read(RUN_PATH, b, sizeof b - 1); if (n < 7) return BM_CLEAN; b[n] = 0;
     const char *w[] = { "skipped", "starting twice", "starting" }; static const u8 r[] = { BM_SKIPPED, BM_TWO, BM_ONE };
-    for (int i = 0; i < 3; i++) { int k = 0; while (w[i][k] && b[k] == w[i][k]) k++; if (!w[i][k]) return r[i]; }
+    for (int i = 0; i < 3; i++) { int k = 0; while (w[i][k] && b[k] == w[i][k]) k++; if (!w[i][k]) return r[i] != BM_SKIPPED && (nova_off_prev & OFF_CUT) ? BM_CLEAN : r[i]; }   /* majorton23.37: the switch cut it, not a crash */
     return BM_CLEAN;
 }
 static int boot_mark(const char *w) { int n = 0; while (w[n]) n++; return p_file_write(RUN_PATH, w, (u32)n) == n; }   /* 1 = on the card */
@@ -660,7 +661,7 @@ static void nova_task(u32 exinf)
         if (nova_power_off()) {
             S.loops++; S.heartbeat = 0;
             if (!po_was) { u32 t = sys_ticks(); po_was = 1; S.open = 0; nova_block_flip = 0; inject_mask = 0; disp_task_dead(); hud_suspend(1);
-                p_fclose(); ((volatile nj_hdr *)NJ_AT)->rsv = OFF_TAG | po.why | (fs_done_t && t - fs_done_t < 300u ? 0x10u : 0u); }
+                p_fclose(); ((volatile nj_hdr *)NJ_AT)->rsv = OFF_TAG | po.why | (fs_done_t && t - fs_done_t < 300u ? 0x10u : 0u) | (first && !up_marked ? OFF_CUT : 0u); }
             dly_tsk(30); continue;
         }
         if (po_was) { po_was = 0; q_tail = q_head; hud_suspend(0); hud_recheck(); disp_reset(); dirty = 1; ((volatile nj_hdr *)NJ_AT)->rsv = 0; }

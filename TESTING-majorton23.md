@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .35, exceto o Snap focus, que não foi testado. O .36 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .35, exceto o Snap focus, que não foi testado. O .37 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -429,15 +429,23 @@ No .31 a grade da câmera escondia a cápsula do filme. No .32 as cápsulas proc
 
 Relato de outras câmeras: depois de desligar, a câmera não liga pela chave até tirar a bateria, e a bateria cai muito. O NOVA não percebia o desligamento e podia começar a gravar no cartão nessa hora. Agora ele para. Se isso corrige o travamento, só essas câmeras podem dizer.
 
-- [ ] Ligue, espere o "NOVA ready", desligue e ligue de novo. Repita 10 vezes, com esperas diferentes. Ela sempre liga pela chave, com o NOVA.
-- [ ] Mude uma opção do NOVA, feche o menu, espere 3 segundos, desligue e ligue: a opção continua.
-- [ ] Desligue com o menu do NOVA aberto: a tela apaga normalmente. Ligue: o NOVA abre e funciona.
-- [ ] Desligue e ligue a chave bem rápido, 5 vezes: a câmera continua funcionando, e o menu do NOVA abre.
-- [ ] Mude um ajuste da câmera (ISO, por exemplo), espere 30 segundos e desligue. Ligue: normal.
-- [ ] Sleep Mode em 1 minuto: deixe dormir, acorde com meio disparo. O NOVA funciona.
-- [ ] Grave um vídeo curto, tire uma foto e desligue logo em seguida: os dois arquivos estão bons.
-- [ ] Deixe desligada por 15 minutos e ligue pela chave. Se puder, deixe também uma noite e anote a bateria: antes ____, depois ____
-- [ ] Copie o `NOVA.RUN` do cartão. A última linha termina com "off=" e "busy=".
+- [x] Ligue, espere o "NOVA ready", desligue e ligue de novo. Repita 10 vezes, com esperas diferentes. Ela sempre liga pela chave, com o NOVA.
+- [x] Mude uma opção do NOVA, feche o menu, espere 3 segundos, desligue e ligue: a opção continua.
+- [x] Desligue com o menu do NOVA aberto: a tela apaga normalmente. Ligue: o NOVA abre e funciona.
+- [x] Desligue e ligue a chave bem rápido, 5 vezes: a câmera continua funcionando, e o menu do NOVA abre.
+- [x] Mude um ajuste da câmera (ISO, por exemplo), espere 30 segundos e desligue. Ligue: normal.
+- [x] Sleep Mode em 1 minuto: deixe dormir, acorde com meio disparo. O NOVA funciona.
+- [x] Grave um vídeo curto, tire uma foto e desligue logo em seguida: os dois arquivos estão bons.
+- [x] Deixe desligada por 15 minutos e ligue pela chave. (Uma noite inteira: ainda não testado.)
+- [x] Copie o `NOVA.RUN` do cartão. A última linha termina com "off=" e "busy=".
+
+### majorton23.37: ligar e desligar rápido
+
+No .36, em algumas sequências rápidas de ligar e desligar, o NOVA não subiu. Causa provável: a proteção contra travamento, que pula uma partida depois de duas interrompidas nos primeiros 3 segundos. Agora uma partida cortada pela chave não conta.
+
+- [ ] Ligue e desligue cerca de 2 segundos depois, 6 vezes seguidas. Na última, deixe ligada: o NOVA sobe.
+- [ ] Repita, variando o tempo entre 1 e 5 segundos. O NOVA sobe sempre que a câmera fica ligada.
+- [ ] Ligue, espere o "NOVA ready", mude uma opção, espere 3 segundos, desligue e ligue: a opção continua.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
