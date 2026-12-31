@@ -1,4 +1,4 @@
-NOVA majorton23.35 for the Panasonic Lumix DMC-GX85 (firmware 1.3)
+NOVA majorton23.37 for the Panasonic Lumix DMC-GX85 (firmware 1.3)
 ==================================================================
 Unofficial fork of NOVA by frxncyyy. No warranty. Not affiliated with
 Panasonic, frxncyyy or Elaina0510. Free of charge, not for sale (LICENSE).
@@ -65,7 +65,7 @@ C) You use the Elaina0510 fork (v1.0.0-cn.20261221)
    No longer used, may be deleted: NOVAZH.BIN, NOVAZH2.BIN, NLT4601.IDX. Keep them
    in the backup, you need them to go back.
 
-D) You already use an earlier release of this fork (majorton23.28)
+D) You already use an earlier release of this fork (majorton23.28 or .35)
    Same steps as in B. Only NOVA12.BIN and NOVA13.BIN changed. Your settings, LUTs
    and recipes stay.
 
@@ -73,8 +73,8 @@ D) You already use an earlier release of this fork (majorton23.28)
 --------------
 - "NOVA ready" appears for a moment on the live view.
 - Hold MENU/SET to open NOVA. In About, the row NOVA shows 1.0.0-cn.20261221 and
-  the row Build shows majorton23.35 (full version
-  1.0.0-cn.20261221+majorton23.35).
+  the row Build shows majorton23.37 (full version
+  1.0.0-cn.20261221+majorton23.37).
 - The settings move to NOVA.SAV without a message. Close the menu, wait 10
   seconds with the camera on; then Tools > NOVA settings shows the last save (on a
   card without old settings: after you change something).
@@ -234,7 +234,7 @@ C) Você usa o fork da Elaina0510 (v1.0.0-cn.20261221)
    Sem uso, pode apagar: NOVAZH.BIN, NOVAZH2.BIN, NLT4601.IDX. Guarde-os no
    backup: são necessários para voltar.
 
-D) Você já usa uma versão anterior deste fork (majorton23.28)
+D) Você já usa uma versão anterior deste fork (majorton23.28 ou .35)
    Mesmos passos de B. Só mudaram NOVA12.BIN e NOVA13.BIN. Suas configurações, LUTs
    e receitas ficam.
 
@@ -242,8 +242,8 @@ D) Você já usa uma versão anterior deste fork (majorton23.28)
 ------------------
 - "NOVA ready" aparece por um momento sobre a imagem.
 - Segure MENU/SET para abrir o NOVA. Em About, a linha NOVA mostra
-  1.0.0-cn.20261221 e a linha Build mostra majorton23.35 (versão completa
-  1.0.0-cn.20261221+majorton23.35).
+  1.0.0-cn.20261221 e a linha Build mostra majorton23.37 (versão completa
+  1.0.0-cn.20261221+majorton23.37).
 - As configurações passam para o NOVA.SAV sem aviso. Feche o menu e espere 10
   segundos com a câmera ligada; Tools > NOVA settings mostra o último salvamento
   (num cartão sem ajustes antigos: depois que você mudar algo).

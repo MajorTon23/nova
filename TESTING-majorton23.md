@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .35, exceto o Snap focus, que não foi testado. O .37 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .37, exceto o Snap focus e uma noite inteira desligada, que não foram testados. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -443,9 +443,9 @@ Relato de outras câmeras: depois de desligar, a câmera não liga pela chave at
 
 No .36, em algumas sequências rápidas de ligar e desligar, o NOVA não subiu. Causa provável: a proteção contra travamento, que pula uma partida depois de duas interrompidas nos primeiros 3 segundos. Agora uma partida cortada pela chave não conta.
 
-- [ ] Ligue e desligue cerca de 2 segundos depois, 6 vezes seguidas. Na última, deixe ligada: o NOVA sobe.
-- [ ] Repita, variando o tempo entre 1 e 5 segundos. O NOVA sobe sempre que a câmera fica ligada.
-- [ ] Ligue, espere o "NOVA ready", mude uma opção, espere 3 segundos, desligue e ligue: a opção continua.
+- [x] Ligue e desligue cerca de 2 segundos depois, 6 vezes seguidas. Na última, deixe ligada: o NOVA sobe.
+- [x] Repita, variando o tempo entre 1 e 5 segundos. O NOVA sobe sempre que a câmera fica ligada.
+- [x] Ligue, espere o "NOVA ready", mude uma opção, espere 3 segundos, desligue e ligue: a opção continua.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
