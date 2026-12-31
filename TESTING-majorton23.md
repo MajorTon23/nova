@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .37, exceto o Snap focus, que não foi testado. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .37, exceto o Snap focus, que não foi testado. O .38 está pendente. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -446,6 +446,16 @@ No .36, em algumas sequências rápidas de ligar e desligar, o NOVA não subiu. 
 - [x] Ligue e desligue cerca de 2 segundos depois, 6 vezes seguidas. Na última, deixe ligada: o NOVA sobe.
 - [x] Repita, variando o tempo entre 1 e 5 segundos. O NOVA sobe sempre que a câmera fica ligada.
 - [x] Ligue, espere o "NOVA ready", mude uma opção, espere 3 segundos, desligue e ligue: a opção continua.
+
+### majorton23.38: menu no estilo da S9 mais fiel
+
+As linhas das colunas passavam por dentro dos botões de baixo, e o contorno da categoria cortava os ícones vizinhos. Comparado com as imagens do manual da S9.
+
+- [ ] Abra o menu no estilo S9 e passe pelas 7 categorias: o contorno não encosta nos ícones de cima e de baixo.
+- [ ] Nas três colunas (categorias, subcategorias e lista), as linhas param acima dos botões de baixo.
+- [ ] Toque em cada uma das 7 categorias e em algumas subcategorias: abre a que você tocou.
+- [ ] Com o cursor nas categorias, a lista tem uma moldura cinza-escura, e o item marcado aparece todo em amarelo, com o valor.
+- [ ] Em Interface, desligue "S9 menu guide line": os botões de baixo somem, fica só o de voltar, e as linhas vão até o fim da tela. Ligue de novo.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

@@ -41,6 +41,7 @@ static u32 c9_yel = RGB(244,212,38), c9_greysel = RGB(122,106,19);
 #define C9_INK    RGB(0,0,0)
 #define C9_GREYSEL c9_greysel
 #define C9_FRAME  RGB(236,236,236)
+#define C9_FRAME0 RGB(63,64,65)
 #define C9_SOFT   RGB(150,150,150)
 #define C9_SHADE  RGB(16,16,16)
 #define C9_TRACK  RGB(45,45,45)
@@ -763,7 +764,10 @@ void s9_key(u32 k, u32 held)
 #define S9_SLOP 16
 #define HS(t, i) ((t) << 12 | ((i) & 0xfff))
 enum { S_TAB = 1, S_SUB, S_PG, S_ROW, S_BACK, S_SOFTDISP, S_SOFTSET, S_POP, S_POPOUT, S_NUM, S_CONF, S_DISMISS, S_SSROW, S_SSBACK };
-static int tab_cy(int t) { int n = ntabs, p = n > 6 ? 51 : 57; return (n > 6 ? 84 : 95) + t * p; }
+/* majorton23.38: the S9 has six main tabs (pitch 57, box -32..+30). NOVA's own makes seven: they start level with the sub-tabs,
+ * and the box is lower too, or its lines cut the icons above and below. */
+static int tab_cy(int t) { return ntabs > 6 ? 65 + t * 55 : 95 + t * 57; }
+static int line_end(void) { return s9_guide ? 430 : 480; }                     /* the column lines stop above the soft keys */
 static int sub_pitch(void) { return 54; }
 static int sub_cy(int k) { return 65 + k * sub_pitch(); }
 static int pop_top(int n) { return clampi(row_top(ov_row) - 2, 46, list_bottom() - 4 - n * pitch2() / 2 - 16) + 8; }
@@ -900,9 +904,9 @@ static void vline(int x, int y0, int y1, int w, u32 c) { if (y1 > y0) g_fill(x, 
 static void hline(int x0, int x1, int y, int h, u32 c) { if (x1 > x0) g_fill(x0, y, x1 - x0, h, c); }
 static void draw_tabs(void)
 {
-    const tab_t *T9 = &tabs[cur_tab]; int ct = tab_cy(cur_tab), top = ct - 32, bot = ct + 30;
+    const tab_t *T9 = &tabs[cur_tab]; int ct = tab_cy(cur_tab), top = ct - (ntabs > 6 ? 29 : 32), bot = ct + (ntabs > 6 ? 26 : 30);
     u32 lc = focus == F_TAB ? C9_YEL : T9->col->line;
-    vline(LINE1_X, 0, top, 3, lc); hline(BUMP_X, LINE1_X + 3, top, 3, lc); vline(BUMP_X, top, bot + 3, 3, lc); hline(BUMP_X, LINE1_X + 3, bot, 3, lc); vline(LINE1_X, bot, 480, 3, lc);
+    vline(LINE1_X, 0, top, 3, lc); hline(BUMP_X, LINE1_X + 3, top, 3, lc); vline(BUMP_X, top, bot + 3, 3, lc); hline(BUMP_X, LINE1_X + 3, bot, 3, lc); vline(LINE1_X, bot, line_end(), 3, lc);
     for (int t = 0; t < ntabs; t++) { int cy = tab_cy(t); if (!band_hit(cy - 20, cy + 20)) continue;
         u32 c = t == cur_tab ? tabs[t].col->icon : (add_mode && t == tab_my ? RGB(50,50,50) : C9_ICON);
         icon_draw(&F_S9IT, tabs[t].icon, TAB_CX + 1, cy, c); }
@@ -912,7 +916,8 @@ static void draw_tabs(void)
 static void draw_subs(void)
 {
     const tab_t *T9 = &tabs[cur_tab]; u32 lc = focus == F_SUB ? C9_YEL : T9->col->line;
-    if (focus != F_TAB) { vline(LINE2_X, HDR_Y, 480, 3, lc); hline(LINE2_X, 720, HDR_Y, 2, lc); }   /* S9 art: no list frame while the main tabs have the cursor */
+    if (focus == F_TAB) lc = C9_FRAME0;                                         /* S9 manual art: a dark grey list frame while the main tabs have the cursor */
+    vline(LINE2_X, HDR_Y, line_end(), 3, lc); hline(LINE2_X, 706, HDR_Y, 2, lc);
     for (int k = 0; k < T9->count; k++) { int cy = sub_cy(k); if (!band_hit(cy - 22, cy + 22)) continue;
         const sub_t *s = &subs[T9->first + k]; int sel = k == cur_sub[cur_tab];
         if (sel && focus == F_SUB) { g_fill(SUB_CX - 25, cy - 21, 50, 42, C9_YEL); icon_draw(&F_S9IS, s->icon, SUB_CX, cy, C9_INK); }
@@ -953,7 +958,7 @@ static void draw_list(void)
         u32 lc, vc;
         if (inbar) { lc = vc = grey[k] ? C9_GREYSEL : C9_INK; }
         else if (grey[k]) { lc = vc = C9_GREY; }
-        else { lc = sel && focus != F_LIST ? C9_YEL : C9_TEXT; vc = C9_VAL; }
+        else { lc = sel && focus != F_LIST ? C9_YEL : C9_TEXT; vc = lc == C9_YEL ? lc : C9_VAL; }   /* S9: the value too */
         (void)onbar;
         if (add_mode) { const row_t *r = row_of(csub(), vis[k]); u16 key = r->kind == RK_NAT ? nm_key(r->ref) : r->kind == RK_NOVA ? nova_key(nv[r->ref]) : 0;
             for (int m = 0; m < my.count; m++) if (key && my.key[m] == key) { small(LABEL_X - 19, top + label_base() - 2, "\xe2\x9c\x93", inbar ? C9_INK : COL_GREEN.title); break; } }
