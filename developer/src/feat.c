@@ -1173,28 +1173,32 @@ void feat_note(const char *m, u32 ms)
 }
 /* ---------- start-up indicator (phase 3): cfg.splash 0 Off, 1 LED, 2 Screen, 3 LED + Screen (default) ----------
  * Screen: the HUD chip (the only way NOVA draws while the firmware owns the screen) shows "NOVA" with three progress dots
- * while NOVA brings itself up (HUD, settings, hooks, features), then a check mark "NOVA ready" for 2.5 s, then it fades out
- * (0.5 s) and is gone. LED: indicator_set 0x243c2e id 1 = the top status lamp (b18, verified on the camera): short blinks
+ * while NOVA brings itself up (HUD, settings, hooks, features), then a check mark "NOVA ready" for 1.5 s, then it fades out
+ * (0.3 s) and is gone. LED: indicator_set 0x243c2e id 1 = the top status lamp (b18, verified on the camera): short blinks
  * while NOVA initialises, on for 0.6 s when it is done, then the previous state is put back. Nothing is shown while NOVA
  * waits for the camera (its settings are not read yet, so "Off" could not be honoured) and nothing in a skipped start. */
-#define BC_READY_MS 2500
-#define BC_FADE_MS 500
+#define BC_READY_MS 1500
+#define BC_FADE_MS 300
 /* b19: on the camera the HUD composes nothing until its hook is live (bring-up, ~5 s after power-on), and the b18 chip
  * window (600..3700 ms after INIT) was over before the first composed frame. The chip now waits for the compositor:
  * "starting" only while presents are being composed.
  * majorton23.21: "ready" waited for a present of the firmware, at most 3 s. After the power switch alone the camera often
  * draws its icons before NOVA is up and then nothing changes for a while: no present, no message. NOVA writes into the
  * displayed buffer itself, so it now asks for the message at once and counts only the time it really is on the screen
- * (ovl.c reports it): a camera message, playback or an icon in the way delays it instead of using it up. */
+ * (ovl.c reports it): a camera message, playback or an icon in the way delays it instead of using it up.
+ * majorton23.40: a slow step of NOVA's task (a card LUT being converted takes seconds) could neither take the message away nor
+ * was its time counted, file after file. That time counts now, and the conversions wait until the message is gone. */
 #define BC_WAIT_MS 20000                                   /* never got a free screen: leave it */
 static u32 bc_p0, bc_run, bc_seen, bc_last;
 void feat_boot_chip_seen(u32 now, int on)                  /* every HUD tick: 1 = "NOVA ready" is on the screen now */
 {
     if (bc_state != 2) return;
-    if (on && bc_last && now - bc_last < 500) bc_seen += now - bc_last;
+    now = p_ticks();                                       /* the loop's own time is from before its slow steps */
+    if (on && bc_last) bc_seen += now - bc_last;
     bc_last = on ? now ? now : 1 : 0;
 }
 static void chip_menu_open(int open) { if (open && bc_state == 2) bc_state = 0; }   /* NOVA's menu is open: no need to say that it is ready */
+static int chip_first(void) { return bc_state == 2 && p_ticks() - bc_run < 3000; }   /* slow work waits this long at most */
 static int bc_hud_live(void) { return hud_installed() && hud_get_stats()->presents != bc_p0; }
 static int led_on, led_prev = -1, led_phase; static u32 led_t0, led_until;
 volatile u32 led_log[4];                                   /* calls, last state, restores, (emu) */
@@ -1243,7 +1247,7 @@ int feat_boot_chip(int *kind, int *alpha)                  /* 0 = nothing; kind 
     if (!bc_state || !ind_screen()) return 0;
     u32 now = p_ticks();
     if (bc_state == 1) { if (!bc_hud_live()) return 0; *kind = 5; *alpha = (int)((now / 120) % 6); return 1; }
-    u32 el = bc_seen;
+    u32 el = bc_seen + (bc_last ? now - bc_last : 0);
     if (el >= BC_READY_MS + BC_FADE_MS || now - bc_run >= BC_WAIT_MS) { bc_state = 0; return 0; }
     *kind = 6; *alpha = el <= BC_READY_MS ? 255 : 255 - (int)((el - BC_READY_MS) * 255 / BC_FADE_MS);
     *alpha &= ~15; return 1;                               /* 16 fade steps: each one redraws the chip once */
@@ -1867,7 +1871,7 @@ void feat_tick(u32 now, int open)
     { extern int menu_compact(void); if (look_pending && (!open || menu_compact())) { look_pending = 0; feat_apply_look(); } }
     { u32 t0 = p_ticks(); feat_autosave_tick(now, open); step_max(1, t0); t0 = p_ticks(); cs_auto_tick(now, open); step_max(2, t0); } vq_trace_tick(now);
     { if (keys_busy()) cc_key_t = now ? now : 1;                     /* b24: card LUT tables built in the background */
-      if (!open) { u32 t0 = p_ticks(); cube_cache_step(); step_max(3, t0); } }   /* b26: never while a menu is open */
+      if (!open && !(chip_first() && ind_screen())) { u32 t0 = p_ticks(); cube_cache_step(); step_max(3, t0); } }   /* b26: never while a menu is open */
     { static u32 lt; if (nova_running() && now - lt >= 500) { lt = now; int l0 = i18n_lang(); i18n_tick(); if (i18n_lang() != l0) { extern void pages_lang_names(void); pages_lang_names(); } } }   /* phase 4: Auto follows the camera */
     { static u32 rt; if (still_date && now - rt >= 30000u) { rt = now; nova_rtc_ymd = p_rtc_ymd(); } }
     static u32 slow; if (now - slow >= 150) { slow = now; c24_poll();

@@ -47,7 +47,7 @@ class Cam:
             if each and i % (each // 30) == 0: c.present()
             seen += 30 * c.green()
         return seen
-ok = lambda ms: 2700 <= ms <= 3300
+ok = lambda ms: 1650 <= ms <= 2100
 def quiet(): c = Cam(); c.start(); s = c.run(9000); check('the camera redraws nothing after the start (power switch): message shown %d ms, then gone' % s, ok(s) and not c.call('test_pending'))
 def busy(): c = Cam(); c.start(); s = c.run(9000, 90); check('the camera redraws all the time: %d ms' % s, ok(s))
 def covered(what, a, on, off): c = Cam(); c.w32(a, on); c.start(); h = c.run(6000); c.w32(a, off); s = c.run(6000); check('%s covers the first 6 s: nothing over it (%d ms), then %d ms' % (what, h, s), h == 0 and ok(s))
@@ -74,12 +74,19 @@ def warm():                                    # power switch with NOVA still in
     c.run(600); c.w32(SYM['test_note'], 0); c.run(60)
     for b in OSD: c.mu.mem_write(b, b'\0' * 5120 * 480)
     c.w32(SYM['hook_busy'], 1); c.w32(SYM['hlock'], 1); c.image(); c.t = 4000; c.start(True); s = c.run(9000); check('second start in the same memory, switched off in the middle of a frame: %d ms' % s, ok(s))
+def slow():                                    # NOVA's task is busy for seconds between two ticks (card LUTs): the message goes at the first chance
+    r = []
+    for gap in (600, 2500):
+        c = Cam(); c.start(); c.run(60); k = 0
+        while c.green() and k < 20: c.t += gap; c.call('test_tick'); k += 1
+        r.append((gap, k * gap, c.call('test_pending')))
+    check('steps of 0.6 and 2.5 s: gone after %s' % r, all(ms <= max(2400, g) and not p for g, ms, p in r))
 def again(): c = Cam(); c.start(); c.run(9000); c.call('test_led', 4); s = c.run(9000); check('card mounted again while NOVA runs: %d ms' % s, ok(s))
 if __name__ == '__main__':                     # one process per case
     if len(sys.argv) > 2: globals()[sys.argv[2]](); sys.exit(fails != 0)
     from concurrent.futures import ThreadPoolExecutor
     import subprocess
-    names = 'shutter quiet busy message playback late icons menu off led surface warm again'.split()
+    names = 'shutter quiet busy message playback late icons menu off led surface warm again slow'.split()
     with ThreadPoolExecutor(4) as p: rs = list(p.map(lambda k: subprocess.run([sys.executable, __file__, T, k], capture_output=True, text=True), names))
     for k, r in zip(names, rs): print((r.stdout or 'FAIL %s: %s\n' % (k, r.stderr[-200:])), end='')
     bad = sum(r.returncode != 0 for r in rs); print('emu_ready: %d cases, %d failed' % (len(rs), bad)); sys.exit(bad != 0)

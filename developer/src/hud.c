@@ -385,20 +385,6 @@ void hud_image_rect(int *x0, int *y0, int *x1, int *y1)
     default:    *x0 = 40;  *y0 = 0;  *x1 = 680; *y1 = 480; break;
     }
 }
-/* 1 = a touch area of the camera (its tabs, an open touch panel) overlaps the rect now; the picture itself does not count */
-int hud_touch_at(int x, int y, int w, int h)
-{
-    for (int i = 0; i < TOUCH_N; i++) {
-        u32 r = TOUCH_REC + (u32)i * 0x254; u8 cnt = p_peek8(r + 4);
-        if (p_peek16(r) == 0xffff || p_peek16(r + 2) == 0x1001 || cnt > 48) continue;
-        for (u32 k = r + 6; cnt; cnt--, k += 8) {                        /* logical 360x240, inclusive */
-            int x0 = p_peek16(k), y0 = p_peek16(k + 2), x1 = p_peek16(k + 4), y1 = p_peek16(k + 6);
-            if (x1 < x0 || y1 < y0 || x1 > 360 || y1 > 240 || (x1 - x0 >= 300 && y1 - y0 >= 200)) continue;
-            if (x0 * 2 < x + w && x < x1 * 2 + 2 && y0 * 2 < y + h && y < y1 * 2 + 2) return 1;
-        }
-    }
-    return 0;
-}
 #ifdef HUD_LAYOUT                            /* free-place search: NOVA's elements all have fixed places now (test/hud still builds it) */
 static int touch_boxes(int *xywh, int max)
 {

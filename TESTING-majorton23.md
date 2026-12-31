@@ -457,19 +457,21 @@ As linhas das colunas passavam por dentro dos botões de baixo, e o contorno da 
 - [x] Com o cursor nas categorias, a lista tem uma moldura cinza-escura, e o item marcado aparece todo em amarelo, com o valor.
 - [x] Em Interface, desligue "S9 menu guide line": os botões de baixo somem, fica só o de voltar, e as linhas vão até o fim da tela. Ligue de novo.
 
-### majorton23.39: cápsulas no vídeo manual e no open gate
+### majorton23.40: "NOVA ready" curto e bateria sempre abaixo do filme
 
-Relato de atescapevelocity no commit 929bb57: no vídeo manual, antes de gravar, o botão grande de modo cobria a cápsula do filme; no open gate, a linha do quadro 4:3 cortava a da bateria. A cápsula do filme agora desce para baixo do botão, e as duas ficam para dentro da linha. Nos outros modos, nada muda.
+Traz também o que era do .39, que não foi publicado. Relato de atescapevelocity no commit 929bb57: no vídeo manual, antes de gravar, o botão grande de modo cobria a cápsula do filme; no open gate, a linha do quadro 4:3 cortava a da bateria.
 
-- [ ] Disco no vídeo manual (câmera com P, A, S ou M), filme escolhido, bateria em "Always", menu fechado: a cápsula do filme aparece inteira, logo abaixo do botão grande de modo.
-- [ ] Abra o painel de toque da direita: a bateria passa para baixo da cápsula do filme. Se a câmera mostrar ícones ali, ela fica ao lado. Feche o painel: volta para baixo do ícone de bateria.
+Pedidos do testador no .39: "NOVA ready" demorava muito para sumir (o NOVA convertia LUTs do cartão nessa hora, e só depois apagava a mensagem), e a bateria trocava de lado. Agora a conversão espera a mensagem sair, e a bateria fica sempre logo abaixo do filme.
+
+- [ ] Ligue a câmera 5 vezes, com um LUT do cartão escolhido: "NOVA ready" fica uns 2 segundos e some sozinho.
+- [ ] Filme escolhido e bateria em "Always", menu fechado, em foto (P, A, S, M): a bateria fica logo abaixo da cápsula do filme.
+- [ ] Abra e feche o painel de toque da direita 5 vezes: as duas cápsulas não saem do lugar.
+- [ ] Disco no vídeo manual (câmera com P, A, S ou M): as duas descem juntas, para baixo do botão grande de modo. Nenhum ícone da câmera cobre a bateria.
 - [ ] Grave 10 segundos: as cápsulas não mudam de lugar ao começar. Ao parar, tudo inteiro, sem rastro.
-- [ ] Open gate 4:3 ligado: as duas linhas verticais não passam por cima do filme nem da bateria. Com o painel de toque aberto também.
-- [ ] Desligue o open gate: as cápsulas voltam para a posição de sempre.
-- [ ] Volte para foto (P, A, S, M), em 4:3, 3:2 e 16:9: filme logo abaixo do modo e bateria abaixo do ícone de bateria, como na .38.
-- [ ] Em foto e no vídeo manual, com grade, "Frame guide" e "Safe area" ligados: as cápsulas não mudam de lugar sozinhas.
-- [ ] Repita o vídeo manual e o open gate olhando pelo visor.
-- [ ] Desligue a bateria em % e tire o filme: não sobra nada na tela.
+- [ ] Open gate 4:3 ligado: a linha vertical da esquerda não passa por cima de nenhuma das duas. Desligue: elas voltam para o canto.
+- [ ] Com grade, "Frame guide" e "Safe area" ligados, em foto e no vídeo manual: as cápsulas não mudam de lugar sozinhas.
+- [ ] Repita foto, vídeo manual e open gate olhando pelo visor.
+- [ ] Tire o filme: a bateria continua no mesmo lugar. Desligue a bateria em %: não sobra nada na tela.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 
