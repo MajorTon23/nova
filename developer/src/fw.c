@@ -18,6 +18,7 @@
 #include "boot.h"
 #include "i18n.h"
 #include "shutsnd.h"
+#include "pwroff.h"
 #include "unhook.h"                                /* b18: warm-restart journal + unhook */
 int ovl_init(void); void ovl_tick(u32 now); void ovl_menu(int open); void ovl_band_claim(void); int ovl_ready(void);
 void pages_init(void);
@@ -108,8 +109,12 @@ static u32 fs_rec_seen; static int fs_rec_was;
 #define CARD_SETTLE_MS 4000u
 static fs_file g_stream; static int g_stream_open;
 static u32 fs_card_back; static int fs_card_was = 1; volatile u32 nova_card_events;
+/* majorton23.36: the camera is switching off (pwroff.h): no new card access, nothing drawn; a write already running ends normally */
+static po_state po; static u32 fs_done_t;                                  /* end of NOVA's last card write */
+int nova_power_off(void) { return po_step(&po, sys_ticks(), (p_peek16(0x7f081080u) & 0x20) != 0, st_cam_mode_next()); }
 int nova_fs_ok(void)
 {
+    if (nova_power_off()) return 0;
     u32 now = sys_ticks(); int rec = st_recording(), card = st_card_present();
     if (rec || fs_rec_was) { fs_rec_seen = now ? now : 1; }
     fs_rec_was = rec;
@@ -129,7 +134,7 @@ int p_file_write(const char *path, const void *src, u32 len)
     if (!nova_fs_ok()) return -1;
     S.heartbeat = 0; disp_alive();
     fs_file f; if (fs_open(&f, path, 1, 1)) return -1;
-    int n = fs_write(&f, src, len); fs_close(&f); S.heartbeat = 0; return n;
+    int n = fs_write(&f, src, len); fs_close(&f); S.heartbeat = 0; fs_done_t = sys_ticks(); return n;
 }
 int p_file_remove(const char *path) { if (!nova_fs_ok()) return -1; return ((int (*)(const char *))(0x2da8a6u | 1))(path) == 0 ? 0 : -1; }   /* fs_remove (map/system-api.md 4.3) */
 int p_fopen(const char *path) { if (!nova_fs_ok()) return -1; if (g_stream_open) { fs_close(&g_stream); g_stream_open = 0; } if (fs_open(&g_stream, path, 2, 0)) return -1; g_stream_open = 1; return 0; }
@@ -143,9 +148,9 @@ int p_file_write_all(const char *path, const void *src, u32 len)          /* b29
     u32 off = 0;
     while (off < len) { u32 want = len - off > 2048 ? 2048 : len - off;
         int n = fs_write(&f, (const u8 *)src + off, want); if (n <= 0) break; off += (u32)n; S.heartbeat = 0; disp_alive(); }
-    fs_close(&f); S.heartbeat = 0; return (int)off;
+    fs_close(&f); S.heartbeat = 0; fs_done_t = sys_ticks(); return (int)off;
 }
-int p_fread(void *dst, u32 len) { S.heartbeat = 0; disp_alive(); S.card_reads++; return g_stream_open ? fs_read(&g_stream, dst, len) : -1; }   /* long reads must not look like a dead task to the key hook */
+int p_fread(void *dst, u32 len) { S.heartbeat = 0; disp_alive(); S.card_reads++; return g_stream_open && !nova_power_off() ? fs_read(&g_stream, dst, len) : -1; }   /* long reads must not look like a dead task to the key hook */
 void p_fclose(void) { if (g_stream_open) { fs_close(&g_stream); g_stream_open = 0; } }
 /* fs_seek 0x317902: s64 (fs_file *, int unused, s64 off, int whence) -> new position, or r0 0x8000000d (map/system-api.md 4.2) */
 int p_fseek(u32 off)
@@ -177,14 +182,14 @@ int p_file_update(const char *path, const void *rec, u32 rec_len, u32 off, u32 t
         if ((u32)sz >= total) {
             if (sk(&f, 0, (long long)off, 0) == (long long)off) r = fs_write_steps(&f, rec, rec_len);
             if (fs_close(&f)) r = -1;
-            S.heartbeat = 0; return r;
+            S.heartbeat = 0; fs_done_t = sys_ticks(); return r;
         }
         fs_close(&f);                                                    /* cut short while it was being created: create it again */
     }
     if (fs_open(&f, path, 1, 1)) return -1;
     r = fs_write_steps(&f, rec, rec_len); if (!r) r = fs_write_steps(&f, rec, rec_len);
     if (fs_close(&f)) r = -1;
-    S.heartbeat = 0; return r;
+    S.heartbeat = 0; fs_done_t = sys_ticks(); return r;
 }
 /* b25: size of the open stream (fs_seek to the end, whence 2, then back to 0); -1 = unknown */
 int p_fsize(void)
@@ -556,6 +561,8 @@ static void mailbox_service(void)
 #define UP_SETTLE_MS     2000              /* b19: NOVA.RUN "ready" this long after the bring-up (features applied), once the HUD composed a frame */
 #define UP_SETTLE_MAX_MS 5000              /* ... or this long after the bring-up without a composed frame */
 extern int nova_unhooked;
+#define OFF_TAG 0x4f460000u                /* journal header word rsv, kept in RAM while the camera is off: how the last run ended */
+static u32 nova_off_prev;                  /* PO_* | 0x10 a card write of NOVA had ended less than 300 ms before; 0 = not known (battery out) */
 static const char RUN_PATH[] = "a:\\NOVA.RUN";
 /* majorton23: one start cut short is most often a camera switched off again within a few seconds, not a crash, and it made the
  * next start go without NOVA. Now it takes two in a row. The first line is what the builds before this one read, too. */
@@ -577,9 +584,9 @@ static int boot_begin(int before)
 /* "ready", then one line on how this start went (ms since power-on), to tell a slow start from a skipped one */
 static int boot_mark_ready(int before)
 {
-    char t[128]; int n = 0; const char *const k[] = { "ready\nentry=", " task=", " liveview=", " running=", " unhooked=", " before=" };
-    const u32 v[] = { nova_boot.t_entry, nova_boot.t_task, nova_boot.t_lv, nova_boot.t_running, (u32)(nova_unhooked < 0 ? 0 : nova_unhooked), (u32)before };
-    for (int i = 0; i < 6; i++) { for (const char *s = k[i]; *s; s++) t[n++] = *s; char d[12]; int m = 0; u32 x = v[i]; do { d[m++] = (char)('0' + x % 10); x /= 10; } while (x); while (m) t[n++] = d[--m]; }
+    char t[128]; int n = 0; const char *const k[] = { "ready\nentry=", " task=", " liveview=", " running=", " unhooked=", " before=", " off=", " busy=" };
+    const u32 v[] = { nova_boot.t_entry, nova_boot.t_task, nova_boot.t_lv, nova_boot.t_running, (u32)(nova_unhooked < 0 ? 0 : nova_unhooked), (u32)before, nova_off_prev & 3u, nova_off_prev >> 4 & 1u };
+    for (int i = 0; i < 8; i++) { for (const char *s = k[i]; *s; s++) t[n++] = *s; char d[12]; int m = 0; u32 x = v[i]; do { d[m++] = (char)('0' + x % 10); x /= 10; } while (x); while (m) t[n++] = d[--m]; }
     t[n++] = '\n'; t[n] = 0; return boot_mark(t);
 }
 static int fw_ready(void)
@@ -646,7 +653,17 @@ static void nova_task(u32 exinf)
     }
     if (!nova_running()) { for (;;) { S.loops++; S.heartbeat = 0; mailbox_service(); boot_led_tick(sys_ticks()); dly_tsk(50); } }   /* skipped / safe start: PC mailbox only */
     u32 last_draw = 0; int was_open = 0, dirty = 1; int up_marked = 0; u32 up_p0 = hud_get_stats()->presents, up_t0 = sys_ticks();   /* b19: bring-up done (features applied) */
+    int po_was = 0;
     for (;;) {
+        /* majorton23.36: switching off. The screen goes back to the camera the way it does when NOVA's task is gone (key_after);
+         * switched on again before the power was cut, NOVA goes on as after a menu that was closed by the key hook. */
+        if (nova_power_off()) {
+            S.loops++; S.heartbeat = 0;
+            if (!po_was) { u32 t = sys_ticks(); po_was = 1; S.open = 0; nova_block_flip = 0; inject_mask = 0; disp_task_dead(); hud_suspend(1);
+                p_fclose(); ((volatile nj_hdr *)NJ_AT)->rsv = OFF_TAG | po.why | (fs_done_t && t - fs_done_t < 300u ? 0x10u : 0u); }
+            dly_tsk(30); continue;
+        }
+        if (po_was) { po_was = 0; q_tail = q_head; hud_suspend(0); hud_recheck(); disp_reset(); dirty = 1; ((volatile nj_hdr *)NJ_AT)->rsv = 0; }
         S.loops++; S.heartbeat = 0; mailbox_service(); { extern void step_max(int, u32); u32 tu = sys_ticks(); ucam_poll(); step_max(6, tu); } (void)nova_fs_ok(); shutsnd_tick(shutsnd_on, shutsnd_mech);   /* b20: tracks recording ends for the file gate */          /* USB webcam: host commands, deferred stop (map/webcam.md) */
         u32 now = sys_ticks();
         /* 4. b19: the start counts as good once bring-up is over and the main loop has run UP_SETTLE_MS with the HUD composing
@@ -769,6 +786,7 @@ __attribute__((section(".text.entry"))) int nova_entry(void *arg)
      * as a direct GX80LDR.BIN payload (or PC load) the loader's copy may already have overwritten the old code that the
      * firmware's tasks still branch into (that window cannot be closed here: use the dispatcher card). */
     int uh = fw == NOVA_FW ? uh_run(fw) : 0;
+    u32 off = ((volatile nj_hdr *)NJ_AT)->rsv; if ((off & 0xffff0000u) != OFF_TAG) off = 0;
     if (first) {
         extern u32 __bss_start[], __bss_end[], __data_start[], __data_end[], __data_load[];
         for (u32 *p = __bss_start; p < __bss_end; p++) *p = 0;          /* word-wise: ~0.5 ms */
@@ -778,14 +796,14 @@ __attribute__((section(".text.entry"))) int nova_entry(void *arg)
         S.magic = MAGIC; S.version = 2;
     }
     nova_boot.magic = 0x544f4f42u; nova_boot.stage = NB_ENTRY; nova_boot.t_entry = sys_ticks();
-    nova_unhooked = uh;
+    nova_unhooked = uh; nova_off_prev = off & 0xffffu;
     nova_boot.flags = (nova_boot.flags & ~0xff00u) | ((u32)fw << 8);
     ck.tskatr = TA_ACT; ck.exinf = (u32)first; ck.task = nova_task; ck.itskpri = 150; ck.stksz = sizeof nova_stack; ck.stk = nova_stack;
     if (fw != NOVA_FW) { nova_boot.stage = NB_WRONGFW; nova_boot.why = 0x46570000u | (u32)fw; ck.task = nova_inert_task; }
     int id = acre_tsk(&ck); S.task_id = (u32)id;
     if (fw == NOVA_FW && id > 0 && id <= 219) {                         /* b18: a new journal, owned by this task */
         volatile nj_hdr *j = (volatile nj_hdr *)NJ_AT;
-        j->n = 0; j->overflow = 0; j->gen++; j->tcb = 0x01d004b4u + ((u32)id - 1) * 0x144u; j->task_fn = (u32)nova_task;
+        j->n = 0; j->overflow = 0; j->rsv = 0; j->gen++; j->tcb = 0x01d004b4u + ((u32)id - 1) * 0x144u; j->task_fn = (u32)nova_task;
         j->inv = ~NJ_MAGIC; j->magic = NJ_MAGIC; nj_on = 1;
     }
     return id;                                                          /* nothing else here: no hook, no file, no patch */

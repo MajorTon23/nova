@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 typedef unsigned int u32; typedef unsigned char u8;
-static struct { u32 t_entry, t_task, t_lv, t_running; } nova_boot = {4294967295u, 4294967295u, 4294967295u, 4294967295u}; static int nova_unhooked = 2147483647;
+static struct { u32 t_entry, t_task, t_lv, t_running; } nova_boot = {4294967295u, 4294967295u, 4294967295u, 4294967295u}; static int nova_unhooked = 2147483647; static u32 nova_off_prev = 0x13;
 static const char RUN_PATH[] = "a:\\NOVA.RUN"; static char f[256]; static int fl, closed, shortw;
 static int p_file_read(const char *p, void *d, u32 m) { (void)p; int k = fl < (int)m ? fl : (int)m; if (!fl) return -1; memcpy(d, f, (size_t)k); return k; }
 static int p_file_write(const char *p, const void *s, u32 n) { (void)p; if (closed) return -1; if (shortw && n > 3) n = 3; memcpy(f, s, n); fl = (int)n; return (int)n; }

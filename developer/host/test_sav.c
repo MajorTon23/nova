@@ -18,6 +18,7 @@ static int fs_write(fs_file *f, const void *s, u32 n) { if ((int)n > max_step) n
 static int fs_close(fs_file *f) { (void)f; return 0; }
 static long long t_seek(fs_file *f, int u, long long off, int wh) { (void)u; f->pos = wh == 2 ? f->f->len + (int)off : (int)off; return f->pos; }
 int nova_fs_ok(void);
+static u32 fs_done_t; static u32 sys_ticks(void) { return 1; }
 #include "test_sav_fw.inc"
 static fs_file st; static int st_on;
 int p_fopen(const char *p) { st_on = !fs_open(&st, p, 2, 0); return st_on ? 0 : -1; } void p_fclose(void) { st_on = 0; }

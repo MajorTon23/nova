@@ -110,6 +110,9 @@ static inline int st_selftimer_raw(void)  { return ST_R8(ST_S + 0x160); }
  * ================================================================================================ */
 /* Camera mode: 1 = recording (shooting) mode, CERTAIN (0x2b04c8 returns 6 if [+0x28]!=0, else [+8]). */
 static inline int st_cam_mode(void)      { return ST_R32(0x01d78cd0u) ? 6 : (int)ST_R32(0x01d78cb0u); }
+/* The mode the camera is changing to, 0 = switching off (majorton23.36, see pwroff.h). CERTAIN: field +0xc of the same block
+ * (v1.3 0x2b15da writes it, 0x2b06cc copies it to +8). */
+static inline u32 st_cam_mode_next(void) { return ST_R32(0x01d78cb4u); }
 /* Movie recording in progress: S2+0x3d1 (normal movie) or S2+0x8f7 (4K-Photo/Post-Focus burst recording).
  * CERTAIN (set 1 by rec start 0x29470a, cleared by 0x294e06; same test as firmware 0x294b0e(0)). */
 static inline int st_recording(void)     { return ST_R8(ST_S2 + 0x3d1) != 0 || ST_R8(ST_S2 + 0x8f7) != 0; }
