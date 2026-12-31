@@ -2,7 +2,7 @@
 
 ## Situação em 30/12/2026
 
-Aprovado na GX85 com firmware 1.3 até o .37, exceto o Snap focus e uma noite inteira desligada, que não foram testados. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
+Aprovado na GX85 com firmware 1.3 até o .37, exceto o Snap focus, que não foi testado. Do .6 ao .21, a aprovação veio de uma bateria geral única. Por isso, os itens dessas versões abaixo seguem sem marca individual. A lista de LUTs foi testada com 98 arquivos, não com 255.
 
 ## Antes do primeiro teste
 
@@ -436,7 +436,7 @@ Relato de outras câmeras: depois de desligar, a câmera não liga pela chave at
 - [x] Mude um ajuste da câmera (ISO, por exemplo), espere 30 segundos e desligue. Ligue: normal.
 - [x] Sleep Mode em 1 minuto: deixe dormir, acorde com meio disparo. O NOVA funciona.
 - [x] Grave um vídeo curto, tire uma foto e desligue logo em seguida: os dois arquivos estão bons.
-- [x] Deixe desligada por 15 minutos e ligue pela chave. (Uma noite inteira: ainda não testado.)
+- [x] Deixe desligada por 15 minutos e ligue pela chave. Uma noite desligada, com o .37: bateria em 100% antes e 100% depois.
 - [x] Copie o `NOVA.RUN` do cartão. A última linha termina com "off=" e "busy=".
 
 ### majorton23.37: ligar e desligar rápido
