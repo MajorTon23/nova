@@ -33,6 +33,7 @@
 - Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv. [Checklist](TESTING-majorton23.md)
 - Battery level in % on the live view, an estimate, off by default, by mockery903. [Checklist](TESTING-majorton23.md)
 - Red recording frame as large as the viewfinder picture, and under the camera's icons, by DylanEhv. [Checklist](TESTING-majorton23.md)
+- NOVA stays off the card and the screen while the camera switches off, a possible fix for frxncyyy/nova issue #13 (not confirmed), and quick on/off no longer skips NOVA. [Checklist](TESTING-majorton23.md)
 
 Everything above was tested on one Lumix GX85 with firmware 1.3.
 
@@ -394,6 +395,7 @@ the original author.
   - **Justyou-offical**: Snap focus with its two Fn functions, `40694d0` to `34731aa` and `5649afe`, included in the base; not tested here.
   - **frxncyyy**: NOVA Fn and Night mode, from the original NOVA; this fork changes how the buttons start them.
   - **Xerpocalypse**: the report behind the neutral Monochrome looks, frxncyyy/nova issue #14.
+  - **Xerpocalypse** and **fjsimonwang**: the reports behind the switch-off change, frxncyyy/nova issue #13.
   - **zsavajji**: bug fixes from frxncyyy/nova PRs #44 to #49, included in the base by `380543f`.
   - **YukinoWD**: address extraction fix from frxncyyy/nova PR #33, included in the base by `380543f`; the idea of
     restoring the photo grain at start-up, from nova-WD 1.0.5; from the
@@ -431,6 +433,7 @@ the original author.
     "Reset look adjustments" `24996f5`,
     film categories inside Try live `bf8e902`, highlight on long lists `1f6dad7`,
     date of the last save shown whole `005b9f4`, NOVA Fn on held buttons `ad58fc2`, `60bcf7b`, Night mode on a Fn button `eea0a80`,
+    staying out of the way while switching off `b977bb7`, starts cut by the power switch `fd820b0`,
     and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
