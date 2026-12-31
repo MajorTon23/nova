@@ -463,15 +463,15 @@ Traz também o que era do .39, que não foi publicado. Relato de atescapevelocit
 
 Pedidos do testador no .39: "NOVA ready" demorava muito para sumir (o NOVA convertia LUTs do cartão nessa hora, e só depois apagava a mensagem), e a bateria trocava de lado. Agora a conversão espera a mensagem sair, e a bateria fica sempre logo abaixo do filme.
 
-- [ ] Ligue a câmera 5 vezes, com um LUT do cartão escolhido: "NOVA ready" fica uns 2 segundos e some sozinho.
-- [ ] Filme escolhido e bateria em "Always", menu fechado, em foto (P, A, S, M): a bateria fica logo abaixo da cápsula do filme.
-- [ ] Abra e feche o painel de toque da direita 5 vezes: as duas cápsulas não saem do lugar.
-- [ ] Disco no vídeo manual (câmera com P, A, S ou M): as duas descem juntas, para baixo do botão grande de modo. Nenhum ícone da câmera cobre a bateria.
-- [ ] Grave 10 segundos: as cápsulas não mudam de lugar ao começar. Ao parar, tudo inteiro, sem rastro.
-- [ ] Open gate 4:3 ligado: a linha vertical da esquerda não passa por cima de nenhuma das duas. Desligue: elas voltam para o canto.
-- [ ] Com grade, "Frame guide" e "Safe area" ligados, em foto e no vídeo manual: as cápsulas não mudam de lugar sozinhas.
-- [ ] Repita foto, vídeo manual e open gate olhando pelo visor.
-- [ ] Tire o filme: a bateria continua no mesmo lugar. Desligue a bateria em %: não sobra nada na tela.
+- [x] Ligue a câmera 5 vezes, com um LUT do cartão escolhido: "NOVA ready" fica uns 2 segundos e some sozinho.
+- [x] Filme escolhido e bateria em "Always", menu fechado, em foto (P, A, S, M): a bateria fica logo abaixo da cápsula do filme.
+- [x] Abra e feche o painel de toque da direita 5 vezes: as duas cápsulas não saem do lugar.
+- [x] Disco no vídeo manual (câmera com P, A, S ou M): as duas descem juntas, para baixo do botão grande de modo. Nenhum ícone da câmera cobre a bateria.
+- [x] Grave 10 segundos: as cápsulas não mudam de lugar ao começar. Ao parar, tudo inteiro, sem rastro.
+- [x] Open gate 4:3 ligado: a linha vertical da esquerda não passa por cima de nenhuma das duas. Desligue: elas voltam para o canto.
+- [x] Com grade, "Frame guide" e "Safe area" ligados, em foto e no vídeo manual: as cápsulas não mudam de lugar sozinhas.
+- [x] Repita foto, vídeo manual e open gate olhando pelo visor.
+- [x] Tire o filme: a bateria continua no mesmo lugar. Desligue a bateria em %: não sobra nada na tela.
 
 ### Snap focus (de Justyou-offical, no fork da Elaina): não testado nesta câmera
 

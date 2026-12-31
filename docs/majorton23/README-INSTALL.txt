@@ -1,4 +1,4 @@
-NOVA majorton23.38 for the Panasonic Lumix DMC-GX85 (firmware 1.3)
+NOVA majorton23.40 for the Panasonic Lumix DMC-GX85 (firmware 1.3)
 ==================================================================
 Unofficial fork of NOVA by frxncyyy. No warranty. Not affiliated with
 Panasonic, frxncyyy or Elaina0510. Free of charge, not for sale (LICENSE).
@@ -73,8 +73,8 @@ D) You already use an earlier release of this fork (majorton23.28 to .37)
 --------------
 - "NOVA ready" appears for a moment on the live view.
 - Hold MENU/SET to open NOVA. In About, the row NOVA shows 1.0.0-cn.20261221 and
-  the row Build shows majorton23.38 (full version
-  1.0.0-cn.20261221+majorton23.38).
+  the row Build shows majorton23.40 (full version
+  1.0.0-cn.20261221+majorton23.40).
 - The settings move to NOVA.SAV without a message. Close the menu, wait 10
   seconds with the camera on; then Tools > NOVA settings shows the last save (on a
   card without old settings: after you change something).
@@ -242,8 +242,8 @@ D) Você já usa uma versão anterior deste fork (majorton23.28 a .37)
 ------------------
 - "NOVA ready" aparece por um momento sobre a imagem.
 - Segure MENU/SET para abrir o NOVA. Em About, a linha NOVA mostra
-  1.0.0-cn.20261221 e a linha Build mostra majorton23.38 (versão completa
-  1.0.0-cn.20261221+majorton23.38).
+  1.0.0-cn.20261221 e a linha Build mostra majorton23.40 (versão completa
+  1.0.0-cn.20261221+majorton23.40).
 - As configurações passam para o NOVA.SAV sem aviso. Feche o menu e espere 10
   segundos com a câmera ligada; Tools > NOVA settings mostra o último salvamento
   (num cartão sem ajustes antigos: depois que você mudar algo).
