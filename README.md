@@ -32,6 +32,7 @@
 - Film categories inside Try live, "Reset look adjustments", and Night mode from a Fn button. [Checklist](TESTING-majorton23.md)
 - Switches and choices on the sub-pages of the camera-style menu, such as Night mode, now open, by DylanEhv. [Checklist](TESTING-majorton23.md)
 - Battery level in % on the live view, an estimate, off by default, by mockery903. [Checklist](TESTING-majorton23.md)
+- Film name and battery level together at the left of the live view, clear of the camera's mode button and of the open gate frame lines. [Checklist](TESTING-majorton23.md)
 - Red recording frame as large as the viewfinder picture, and under the camera's icons, by DylanEhv. [Checklist](TESTING-majorton23.md)
 - NOVA stays off the card and the screen while the camera switches off, a possible fix for frxncyyy/nova issue #13 (not confirmed), and quick on/off no longer skips NOVA. [Checklist](TESTING-majorton23.md)
 
@@ -434,6 +435,9 @@ the original author.
     film categories inside Try live `bf8e902`, highlight on long lists `1f6dad7`,
     date of the last save shown whole `005b9f4`, NOVA Fn on held buttons `ad58fc2`, `60bcf7b`, Night mode on a Fn button `eea0a80`,
     staying out of the way while switching off `b977bb7`, starts cut by the power switch `fd820b0`,
+    lines and icons of the camera-style menu `f14af9f`,
+    film name and battery level clear of the mode button and the open gate lines `29666aa` (reported by atescapevelocity),
+    battery level always below the film name, and "NOVA ready" gone in time `77cf3b2`,
     and the adaptations and tests of the items above.
 
 "Leica", "Fujifilm" and the film names only say which look a table was fitted to. No affiliation is implied.
